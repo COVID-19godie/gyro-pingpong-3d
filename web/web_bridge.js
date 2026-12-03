@@ -317,11 +317,11 @@
     card.style.cssText = "background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:16px;padding:24px;max-width:420px;width:92%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.65);";
 
     const title = document.createElement("div");
-    title.textContent = "Apple Watch 体感联动（仅支持 Mac 桌面版）";
-    title.style.cssText = "font-size:18px;font-weight:700;margin-bottom:10px;color:#38bdf8;";
+    title.textContent = "Mac 专属硬件功能（Apple Watch / 摄像头 / 触控板手势）";
+    title.style.cssText = "font-size:17px;font-weight:700;margin-bottom:10px;color:#38bdf8;";
 
     const desc = document.createElement("div");
-    desc.innerHTML = "网页端暂不支持直连 Apple Watch。<br>如需使用手表体感，请前往 <b>itch.io</b> 下载 <b>macOS 桌面版</b>（仅限 Mac 使用）：";
+    desc.innerHTML = "网页端受浏览器沙箱限制，暂不支持 <b>Apple Watch</b>、<b>摄像头追踪</b> 与 <b>Mac 原生触控板手势</b>。<br>如需完整硬件体感，请前往 <b>itch.io</b> 下载 <b>macOS 桌面版</b>（仅限 Mac 使用）：";
     desc.style.cssText = "font-size:13px;color:#cbd5e1;line-height:1.6;margin-bottom:14px;";
 
     const itchBtn = document.createElement("a");

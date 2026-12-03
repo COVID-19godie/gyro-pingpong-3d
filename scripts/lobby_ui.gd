@@ -73,10 +73,16 @@ func update_phone_status(connected_count: int) -> void:
 	if _phone_status_lbl == null:
 		return
 	if connected_count <= 0:
-		_phone_status_lbl.text = GameState.t(
-			"Phone: Not Connected (Mac Trackpad / Mouse ready)",
-			"手机状态: 未连接 (可用Mac触控板/鼠标)"
-		)
+		if OS.has_feature("web"):
+			_phone_status_lbl.text = GameState.t(
+				"Phone: Not Connected (Mouse / Phone QR ready)",
+				"手机状态: 未连接 (可用鼠标控制或扫码连手机)"
+			)
+		else:
+			_phone_status_lbl.text = GameState.t(
+				"Phone: Not Connected (Mac Trackpad / Mouse ready)",
+				"手机状态: 未连接 (可用Mac触控板/鼠标)"
+			)
 	elif connected_count == 1:
 		_phone_status_lbl.text = GameState.t(
 			"Phone: 1 Connected (P1)",
@@ -389,9 +395,9 @@ func _apply_language() -> void:
 	_watch_btn.text = GameState.t("Apple Watch", "连 Apple Watch")
 	_cam_btn.text = GameState.t(
 		"Cam [Beta]: ON" if GameState.camera_fusion_enabled else "Cam [Beta]: OFF",
-		"📷 摄像头[测试]: 开" if GameState.camera_fusion_enabled else "📷 摄像头[测试]: 关"
+		"摄像头[测试]: 开" if GameState.camera_fusion_enabled else "摄像头[测试]: 关"
 	)
-	_cfg_btn.text = GameState.t("Controls & Trackpad", "控制与触控板")
+	_cfg_btn.text = GameState.t("Controls", "控制设置") if OS.has_feature("web") else GameState.t("Controls & Trackpad", "控制与触控板")
 	_start_btn.text = GameState.t("START MATCH", "开始比赛")
 
 	_pause_btn.text = GameState.t("Pause", "暂停")
@@ -401,7 +407,7 @@ func _apply_language() -> void:
 	_p_watch_btn.text = GameState.t("Apple Watch", "连 Apple Watch")
 	_p_cam_btn.text = GameState.t(
 		"Cam [Beta]: ON" if GameState.camera_fusion_enabled else "Cam [Beta]: OFF",
-		"📷 摄像头[测试]: 开" if GameState.camera_fusion_enabled else "📷 摄像头[测试]: 关"
+		"摄像头[测试]: 开" if GameState.camera_fusion_enabled else "摄像头[测试]: 关"
 	)
 	_p_cfg_btn.text = GameState.t("Controls", "控制设置")
 	_p_lobby_btn.text = GameState.t("Back to Lobby", "返回主大厅")

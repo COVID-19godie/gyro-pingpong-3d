@@ -358,6 +358,9 @@ func _on_qr_connect_pressed() -> void:
 
 
 func _on_toggle_camera_fusion() -> void:
+	if OS.has_feature("web"):
+		companion.open_web_watch_pair()
+		return
 	GameState.camera_fusion_enabled = not GameState.camera_fusion_enabled
 	GameState.save_settings()
 	if companion != null:
@@ -551,9 +554,35 @@ func _init_settings_ui() -> void:
 		GameState.handedness = idx as GameState.Handedness
 	)
 
-	# Dedicated Mac Trackpad 2D gesture settings section
+	# Dedicated Mac Trackpad 2D gesture settings section (on Web, guide to itch.io Mac release)
 	var vbox := settings_panel.get_node("VBox") as VBoxContainer
 	var close_btn := vbox.get_node_or_null("CloseBtn")
+	if OS.has_feature("web"):
+		var web_hw_title := Label.new()
+		web_hw_title.text = GameState.t("Mac Hardware Features (Desktop Only)", "硬件功能（仅限 Mac 桌面版）")
+		web_hw_title.add_theme_font_size_override("font_size", 18)
+		web_hw_title.add_theme_color_override("font_color", Color(0.08, 0.36, 0.78))
+		vbox.add_child(web_hw_title)
+
+		var web_hw_desc := Label.new()
+		web_hw_desc.text = GameState.t(
+			"Web supports Mouse & Phone QR.\nFor Mac Trackpad, Camera & Apple Watch, download on itch.io.",
+			"网页端支持鼠标与「扫码连手机」。\nMac 原生触控板手势、摄像头追踪与 Apple Watch 请前往 itch.io 下载 Mac 版。"
+		)
+		web_hw_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vbox.add_child(web_hw_desc)
+
+		var itch_btn := Button.new()
+		itch_btn.text = GameState.t("Get Mac Version on itch.io", "前往 itch.io 下载 Mac 版 / 查看 IPA")
+		itch_btn.pressed.connect(func():
+			GameState.sfx_requested.emit("ui_click")
+			settings_panel.visible = false
+			companion.open_web_watch_pair()
+		)
+		vbox.add_child(itch_btn)
+		if close_btn != null:
+			vbox.move_child(close_btn, vbox.get_child_count() - 1)
+		return
 	settings_panel.offset_top = -340.0
 	settings_panel.offset_bottom = 340.0
 
