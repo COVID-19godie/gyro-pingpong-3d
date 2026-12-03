@@ -360,6 +360,9 @@ func _on_toggle_camera_fusion() -> void:
 
 
 func _on_watch_connect_pressed() -> void:
+	if OS.has_feature("web"):
+		companion.open_web_watch_pair()
+		return
 	if _watch_panel == null:
 		_build_watch_panel()
 	if _watch_panel.visible:
@@ -466,21 +469,24 @@ func _update_watch_panel_lang() -> void:
 		)
 	if _watch_ip_label != null:
 		if not GameState.camera_fusion_enabled:
-			_watch_ip_label.text = GameState.t("Camera: OFF", "📷 摄像头融合：已关闭")
+			_watch_ip_label.text = GameState.t("Camera: OFF", "摄像头融合：已关闭")
 		elif sensor != null and sensor.is_camera_active():
 			var src := sensor.get_camera_source()
 			var pct := int(round(sensor.get_camera_confidence() * 100.0))
 			_watch_ip_label.text = GameState.t(
 				"Camera [%s]: Tracking (%d%%)" % [src, pct],
-				"📷 摄像头[%s]追踪中（%d%%）" % [src, pct]
+				"摄像头[%s]追踪中（%d%%）" % [src, pct]
 			)
 		else:
-			_watch_ip_label.text = GameState.t("Camera: Waiting for body pose...", "📷 等待摄像头识别上半身/手腕...")
+			_watch_ip_label.text = GameState.t("Camera: Waiting for body pose...", "等待摄像头识别上半身/手腕...")
 	_watch_close_btn.text = GameState.t("Close", "关闭")
 
 
 func _on_companion_started(url: String, qr_tex: ImageTexture) -> void:
-	qr_url_label.text = url + GameState.t("\n(Scan with Phone → Trust Cert → Enable Gyro)", "\n(手机扫码 → 信任证书 → 授权陀螺仪)")
+	if OS.has_feature("web"):
+		qr_url_label.text = url + GameState.t("\n(Scan with Phone → Enable Gyro → Auto Link)", "\n(手机扫码 → 授权陀螺仪 → 自动连接)")
+	else:
+		qr_url_label.text = url + GameState.t("\n(Scan with Phone → Trust Cert → Enable Gyro)", "\n(手机扫码 → 信任证书 → 授权陀螺仪)")
 	if qr_tex != null:
 		qr_rect.texture = qr_tex
 

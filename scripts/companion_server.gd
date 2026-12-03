@@ -17,6 +17,7 @@ const DISCOVERY_PORT: int = 8446
 const BLE_GODOT_PORT: int = 8447
 const BLE_BRIDGE_PORT: int = 8448
 const CAM_CMD_PORT: int = 8449
+const WEB_CONTROLLER_URL: String = "https://covid-19godie.github.io/gyro-pingpong-3d/"
 
 var _tcp: TCPServer = TCPServer.new()
 var _udp_disc: PacketPeerUDP = PacketPeerUDP.new()
@@ -41,6 +42,9 @@ class ClientConn:
 
 var _clients: Array[ClientConn] = []
 var _server_url: String = ""
+var _web_room_code: String = ""
+var _web_sources: Dictionary = {}
+var _web_status_acc: float = 0.0
 
 
 func _ready() -> void:
@@ -51,6 +55,18 @@ func _ready() -> void:
 
 
 func start_server() -> void:
+	if OS.has_feature("web"):
+		if _web_room_code.is_empty():
+			randomize()
+			_web_room_code = "PP%04d" % (randi() % 9000 + 1000)
+		JavaScriptBridge.eval("window.PPWebBridge && window.PPWebBridge.startRoom('%s')" % _web_room_code)
+		var js_url: Variant = JavaScriptBridge.eval("window.PPWebBridge && window.PPWebBridge.getControllerUrl ? window.PPWebBridge.getControllerUrl('%s') : ''" % _web_room_code)
+		if js_url is String and not js_url.is_empty():
+			_server_url = js_url
+		else:
+			_server_url = "%s?room=%s" % [WEB_CONTROLLER_URL, _web_room_code]
+		server_started.emit(_server_url, _generate_qr_texture(_server_url))
+		return
 	if _tcp.is_listening():
 		var qr_tex_existing := _generate_qr_texture(_server_url)
 		server_started.emit(_server_url, qr_tex_existing)
@@ -87,6 +103,8 @@ func start_server() -> void:
 
 
 func start_ble_bridge() -> void:
+	if OS.has_feature("web"):
+		return
 	if not _udp_ble.is_bound():
 		_udp_ble.bind(BLE_GODOT_PORT, "0.0.0.0")
 	if OS.get_name() == "macOS" and _ble_pid <= 0:
@@ -98,6 +116,8 @@ func start_ble_bridge() -> void:
 
 
 func start_camera_tracker() -> void:
+	if OS.has_feature("web"):
+		return
 	if not _udp_ble.is_bound():
 		_udp_ble.bind(BLE_GODOT_PORT, "0.0.0.0")
 	if OS.get_name() == "macOS" and _cam_pid <= 0:
@@ -130,7 +150,10 @@ func _exit_tree() -> void:
 	stop_camera_tracker()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if OS.has_feature("web"):
+		_process_web_bridge(delta)
+		return
 	# Process Apple Watch CoreBluetooth BLE packets from MacWatchBLE bridge
 	while _udp_ble.is_bound() and _udp_ble.get_available_packet_count() > 0:
 		var ble_txt := _udp_ble.get_packet().get_string_from_utf8()
@@ -399,6 +422,10 @@ func _handle_ble_message(text: String) -> void:
 
 
 func _on_haptic_requested(kind: String, player_id: int) -> void:
+	if OS.has_feature("web"):
+		var web_json := JSON.stringify({"haptic": kind})
+		JavaScriptBridge.eval("window.PPWebBridge && window.PPWebBridge.sendToControllers(%s)" % JSON.stringify(web_json))
+		return
 	var payload := JSON.stringify({"haptic": kind}).to_utf8_buffer()
 	if _ble_connected and (player_id == 0 or player_id == 1) and _udp_ble.is_bound():
 		_udp_ble.set_dest_address("127.0.0.1", BLE_BRIDGE_PORT)
@@ -492,3 +519,48 @@ const QRCodeScript = preload("res://scripts/qr_code.gd")
 
 func _generate_qr_texture(url: String) -> ImageTexture:
 	return QRCodeScript.generate_texture(url, 8)
+
+
+func open_web_watch_pair() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.PPWebBridge && window.PPWebBridge.openWatchPairOverlay()")
+
+
+func _process_web_bridge(delta: float) -> void:
+	var raw: Variant = JavaScriptBridge.eval("window.PPWebBridge ? window.PPWebBridge.drainPackets() : ''")
+	if raw is String and not raw.is_empty():
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Array:
+			for item in parsed:
+				if not (item is Dictionary):
+					continue
+				var d: Dictionary = item
+				var src := str(d.get("_src", "p1"))
+				var pid := 1
+				if not _web_sources.has(src):
+					pid = 1 if _web_sources.is_empty() else 2
+					_web_sources[src] = {"pid": pid, "last_msec": Time.get_ticks_msec()}
+					GameState.control_mode = GameState.ControlMode.COMPANION_BROWSER
+					client_connected.emit(pid)
+				else:
+					pid = int(_web_sources[src]["pid"])
+					_web_sources[src]["last_msec"] = Time.get_ticks_msec()
+				if d.has("_event"):
+					continue
+				var dummy := ClientConn.new()
+				dummy.player_id = pid
+				_handle_ws_message(dummy, JSON.stringify(d))
+
+	_web_status_acc += delta
+	if _web_status_acc >= 1.0:
+		_web_status_acc = 0.0
+		var now_ms := Time.get_ticks_msec()
+		var expired: Array[String] = []
+		for src in _web_sources.keys():
+			if now_ms - int(_web_sources[src]["last_msec"]) > 6000:
+				expired.append(src)
+		for src in expired:
+			var pid := int(_web_sources[src]["pid"])
+			_web_sources.erase(src)
+			_sync_control_mode_after_disconnect()
+			client_disconnected.emit(pid)

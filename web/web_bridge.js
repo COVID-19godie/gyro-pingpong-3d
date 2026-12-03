@@ -338,8 +338,17 @@
     document.body.appendChild(overlayEl);
   }
 
+  function getControllerUrl(code) {
+    const h = window.location.hostname;
+    if (!h || h === "127.0.0.1" || h === "localhost" || window.location.protocol === "file:") {
+      return "https://covid-19godie.github.io/gyro-pingpong-3d/?room=" + encodeURIComponent(code);
+    }
+    return new URL("./controller.html", window.location.href).href + "?room=" + encodeURIComponent(code);
+  }
+
   window.PPWebBridge = {
     startRoom,
+    getControllerUrl,
     drainPackets,
     getStatus,
     sendToControllers,
