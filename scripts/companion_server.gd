@@ -389,7 +389,9 @@ func _handle_ws_message(c: ClientConn, text: String) -> void:
 			var q := Quaternion(float(q_arr[0]), float(q_arr[1]), float(q_arr[2]), float(q_arr[3]))
 			var accel := Vector3(float(a_arr[0]), float(a_arr[1]), float(a_arr[2]))
 			var gyro := Vector3(float(g_arr[0]), float(g_arr[1]), float(g_arr[2]))
-			target_sensor.feed_remote_imu(q, accel, gyro, bool(d.get("swing", false)), float(d.get("r", 0.0)))
+			var net_kind := str(d.get("net", ""))
+			var lead_sec := 0.048 if net_kind == "relay" else (0.022 if net_kind == "p2p" else 0.015)
+			target_sensor.feed_remote_imu(q, accel, gyro, bool(d.get("swing", false)), float(d.get("r", 0.0)), lead_sec)
 
 
 func _handle_ble_message(text: String) -> void:
@@ -535,6 +537,10 @@ func _process_web_bridge(delta: float) -> void:
 				if not (item is Dictionary):
 					continue
 				var d: Dictionary = item
+				var ev_name := str(d.get("_event", ""))
+				if ev_name == "page_opened":
+					http_page_served.emit()
+					continue
 				var src := str(d.get("_src", "p1"))
 				var pid := 1
 				if not _web_sources.has(src):

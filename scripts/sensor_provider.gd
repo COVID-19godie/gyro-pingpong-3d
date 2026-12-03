@@ -232,11 +232,16 @@ func get_depth_offset() -> float:
 	return _depth_offset
 
 
-func feed_remote_imu(q: Quaternion, accel: Vector3, gyro: Vector3, remote_swing: bool = false, rssi: float = 0.0) -> void:
+func feed_remote_imu(q: Quaternion, accel: Vector3, gyro: Vector3, remote_swing: bool = false, rssi: float = 0.0, lead_sec: float = 0.0) -> void:
 	var first_packet := not _remote_connected
 	_remote_connected = true
 	_remote_last_packet_msec = Time.get_ticks_msec()
-	_q_curr_raw = q.normalized()
+	var q_norm := q.normalized()
+	if lead_sec > 0.0 and gyro.length_squared() > 0.001:
+		var ang := clampf(gyro.length() * lead_sec, 0.0, 0.35)
+		var q_lead := Quaternion(gyro.normalized(), ang)
+		q_norm = (q_norm * q_lead).normalized()
+	_q_curr_raw = q_norm
 	_linear_accel = accel
 	_angular_vel = gyro
 	if rssi < -1.0 and rssi > -120.0:

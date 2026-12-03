@@ -150,10 +150,14 @@ func _on_swing_detected(power: float, tangential_vel: Vector3) -> void:
 	if not _ball.is_active or _ball.last_hitter == my_hitter:
 		return
 
-	# Check hit zone along my half's Z axis
+	# Check hit zone along my half's Z axis (with Time-Warp forgiveness for remote phone/web latency)
 	var z_sign := -1.0 if is_player_two else 1.0
 	var local_bz := _ball.position.z * z_sign
-	if local_bz < HIT_ZONE_MIN_Z or local_bz > HIT_ZONE_MAX_Z:
+	var warp_margin := 0.24 if GameState.control_mode == GameState.ControlMode.COMPANION_BROWSER else 0.0
+	var past_bz := (_ball.position.z - _ball.velocity.z * 0.045) * z_sign
+	var cur_ok := (local_bz >= HIT_ZONE_MIN_Z - warp_margin and local_bz <= HIT_ZONE_MAX_Z + warp_margin)
+	var past_ok := (warp_margin > 0.0 and past_bz >= HIT_ZONE_MIN_Z - warp_margin and past_bz <= HIT_ZONE_MAX_Z + warp_margin)
+	if not cur_ok and not past_ok:
 		return
 
 	var timing_label := "Good"

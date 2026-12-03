@@ -310,11 +310,12 @@ function sendCtrlJSON(obj, isImu = false) {
   const txt = JSON.stringify(obj);
   if (roomCode) {
     if (rtcDc && rtcDc.readyState === 'open') {
-      try { rtcDc.send(txt); return; } catch (_) {}
+      if (isImu) obj.net = 'p2p';
+      try { rtcDc.send(isImu ? JSON.stringify(obj) : txt); return; } catch (_) {}
     }
     if (mqttCtrl && mqttCtrl.isConnected()) {
       if (!isImu || (performance.now() - (window._lastMqttImu || 0) >= 30)) {
-        if (isImu) window._lastMqttImu = performance.now();
+        if (isImu) { window._lastMqttImu = performance.now(); obj.net = 'relay'; }
         obj.pid = peerId;
         mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify(obj));
       }
@@ -411,9 +412,35 @@ function makePhoneMqtt(onMessage) {
   return { connect, subscribe, publish, isConnected: () => connected };
 }
 
-async function connectRemoteRoom() {
-  statusEl.textContent = `2/3 正在加入网页房间 ${roomCode}...`;
-  statusEl.className = 'badge warn';
+let remoteStarted = false;
+function initRemoteMqtt(startRtcNow) {
+  if (!roomCode) return;
+  if (!mqttCtrl) {
+    mqttCtrl = makePhoneMqtt(async (topic, raw) => {
+      if (topic === '__connected__') {
+        mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'page_opened', pid: peerId }));
+        if (remoteStarted) startRemoteWebRTC();
+        return;
+      }
+      try {
+        const msg = JSON.parse(raw);
+        if (msg.type === 'answer' && msg.sdp && rtcPc) {
+          await rtcPc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        } else if (msg.type === 'ice' && msg.candidate && rtcPc) {
+          await rtcPc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+        } else {
+          handleHostMessage(raw);
+        }
+      } catch (_) {}
+    });
+    mqttCtrl.subscribe(`pp3d/${roomCode}/h2c/${peerId}`);
+    mqttCtrl.connect();
+  } else if (startRtcNow && mqttCtrl.isConnected()) {
+    startRemoteWebRTC();
+  }
+}
+
+async function startRemoteWebRTC() {
   const markLinked = (modeLabel) => {
     statusEl.textContent = `3/3 已联动网页端 (${modeLabel}) · 挥动手机控拍`;
     statusEl.className = 'badge ok';
@@ -424,47 +451,41 @@ async function connectRemoteRoom() {
     ctrlRow2.style.display = 'flex';
     requestWakeLock();
   };
-
-  mqttCtrl = makePhoneMqtt(async (topic, raw) => {
-    if (topic === '__connected__') {
-      markLinked('Cloud Relay');
-      mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'hello', pid: peerId }));
-      try {
-        rtcPc = new RTCPeerConnection({
-          iceServers: [
-            { urls: 'stun:stun.miwifi.com:3478' },
-            { urls: 'stun:stun.qq.com:3478' },
-            { urls: 'stun:stun.cloudflare.com:3478' },
-            { urls: 'stun:stun.l.google.com:19302' }
-          ]
-        });
-        rtcDc = rtcPc.createDataChannel('imu', { ordered: false, maxRetransmits: 0 });
-        rtcDc.onopen = () => markLinked('P2P 直连');
-        rtcDc.onmessage = (ev) => handleHostMessage(ev.data);
-        rtcPc.onicecandidate = (ev) => {
-          if (ev.candidate) {
-            mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'ice', pid: peerId, candidate: ev.candidate }));
-          }
-        };
-        const offer = await rtcPc.createOffer();
-        await rtcPc.setLocalDescription(offer);
-        mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'offer', pid: peerId, sdp: rtcPc.localDescription }));
-      } catch (_) {}
-      return;
-    }
-    try {
-      const msg = JSON.parse(raw);
-      if (msg.type === 'answer' && msg.sdp && rtcPc) {
-        await rtcPc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-      } else if (msg.type === 'ice' && msg.candidate && rtcPc) {
-        await rtcPc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-      } else {
-        handleHostMessage(raw);
+  markLinked('Cloud Relay');
+  mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'hello', pid: peerId }));
+  if (rtcPc) return;
+  try {
+    rtcPc = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.miwifi.com:3478' },
+        { urls: 'stun:stun.qq.com:3478' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: 'stun:stun.l.google.com:19302' }
+      ]
+    });
+    rtcDc = rtcPc.createDataChannel('imu', { ordered: false, maxRetransmits: 0 });
+    rtcDc.onopen = () => markLinked('P2P 直连');
+    rtcDc.onmessage = (ev) => handleHostMessage(ev.data);
+    rtcPc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'ice', pid: peerId, candidate: ev.candidate }));
       }
-    } catch (_) {}
-  });
-  mqttCtrl.subscribe(`pp3d/${roomCode}/h2c/${peerId}`);
-  mqttCtrl.connect();
+    };
+    const offer = await rtcPc.createOffer();
+    await rtcPc.setLocalDescription(offer);
+    mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'offer', pid: peerId, sdp: rtcPc.localDescription }));
+  } catch (_) {}
+}
+
+async function connectRemoteRoom() {
+  remoteStarted = true;
+  statusEl.textContent = `2/3 正在加入网页房间 ${roomCode}...`;
+  statusEl.className = 'badge warn';
+  initRemoteMqtt(true);
+}
+
+if (roomCode) {
+  initRemoteMqtt(false);
 }
 
 function connectWS() {

@@ -2,14 +2,23 @@ extends RefCounted
 ## Pure-GDScript ISO/IEC 18004 QR Code generator (Byte mode, Error Correction L, Versions 1-4).
 ## Works identically on Windows, macOS, and Linux with zero external dependencies.
 
-# Version 1..6 capacities for EC Level L: [size, data_codewords, ec_per_block, blocks, align_pos]
+# Version 1..9 capacities for EC Level L: [size, data_codewords, ec_per_block, blocks, align_coords]
 const VERSIONS := {
 	1: [21, 19, 7, 1, []],
-	2: [25, 34, 10, 1, [18]],
-	3: [29, 55, 15, 1, [22]],
-	4: [33, 80, 20, 1, [26]],
-	5: [37, 108, 26, 1, [30]],
-	6: [41, 136, 18, 2, [34]],
+	2: [25, 34, 10, 1, [6, 18]],
+	3: [29, 55, 15, 1, [6, 22]],
+	4: [33, 80, 20, 1, [6, 26]],
+	5: [37, 108, 26, 1, [6, 30]],
+	6: [41, 136, 18, 2, [6, 34]],
+	7: [45, 156, 20, 2, [6, 22, 38]],
+	8: [49, 194, 24, 2, [6, 24, 42]],
+	9: [53, 232, 30, 2, [6, 26, 46]],
+}
+
+const VERSION_INFO := {
+	7: 0x07C94,
+	8: 0x085BC,
+	9: 0x09A99,
 }
 
 static var _gf_exp: PackedInt32Array = PackedInt32Array()
@@ -63,13 +72,20 @@ static func generate_texture(text: String, module_px: int = 8) -> ImageTexture:
 	_place_finder(mat, is_func, size, size - 7, 0)
 	_place_finder(mat, is_func, size, 0, size - 7)
 	_place_timing(mat, is_func, size)
-	for ax in align_list:
-		_place_alignment(mat, is_func, size, int(ax), int(ax))
+	for ay in align_list:
+		for ax in align_list:
+			var ix := int(ax)
+			var iy := int(ay)
+			if (ix == 6 and iy == 6) or (ix == 6 and iy == size - 7) or (ix == size - 7 and iy == 6):
+				continue
+			_place_alignment(mat, is_func, size, ix, iy)
 	# Dark module
 	mat[(4 * ver + 9) * size + 8] = 1
 	is_func[(4 * ver + 9) * size + 8] = 1
 	# Reserve format info strips
 	_reserve_format(is_func, size)
+	if ver >= 7:
+		_place_version_info(mat, is_func, size, ver)
 
 	_place_data_bits(mat, is_func, size, all_cw)
 
@@ -104,7 +120,7 @@ static func generate_texture(text: String, module_px: int = 8) -> ImageTexture:
 
 static func _pick_version(byte_len: int) -> int:
 	# 4-bit mode + 8-bit count + payload + 4-bit terminator -> need 2 + byte_len bytes <= data_cw
-	for v in [1, 2, 3, 4, 5, 6]:
+	for v in [1, 2, 3, 4, 5, 6, 7, 8, 9]:
 		if byte_len + 2 <= int(VERSIONS[v][1]):
 			return v
 	return -1
@@ -239,6 +255,16 @@ static func _reserve_format(is_func: PackedByteArray, size: int) -> void:
 	for i in range(8):
 		is_func[8 * size + (size - 1 - i)] = 1
 		is_func[(size - 1 - i) * size + 8] = 1
+
+
+static func _place_version_info(mat: PackedInt32Array, is_func: PackedByteArray, size: int, ver: int) -> void:
+	var bits: int = int(VERSION_INFO.get(ver, 0))
+	for i in range(18):
+		var bit := (bits >> i) & 1
+		var r := i / 3
+		var c := size - 11 + (i % 3)
+		_set_func(mat, is_func, size, c, r, bit)
+		_set_func(mat, is_func, size, r, c, bit)
 
 
 static func _place_data_bits(mat: PackedInt32Array, is_func: PackedByteArray, size: int, cw: PackedByteArray) -> void:

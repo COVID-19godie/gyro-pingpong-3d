@@ -99,6 +99,17 @@ func _ready() -> void:
 	split_screen.visible = false
 	qr_panel.visible = false
 	qr_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if qr_panel.get_node_or_null("VBox/CloseQRBtn") == null:
+		var qr_vbox := qr_panel.get_node_or_null("VBox")
+		if qr_vbox != null:
+			var close_qr := Button.new()
+			close_qr.name = "CloseQRBtn"
+			close_qr.text = GameState.t("Close", "关闭")
+			close_qr.pressed.connect(func():
+				GameState.sfx_requested.emit("ui_click")
+				qr_panel.visible = false
+			)
+			qr_vbox.add_child(close_qr)
 	match_over_panel.visible = false
 	feedback_label.visible = false
 

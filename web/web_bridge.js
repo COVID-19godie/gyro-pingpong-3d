@@ -192,7 +192,9 @@
     const entry = getOrCreatePeer(peerId);
     entry.lastSeen = Date.now();
 
-    if (msg.type === "hello") {
+    if (msg.type === "page_opened") {
+      enqueuePacket({ _event: "page_opened", pid: peerId }, peerId);
+    } else if (msg.type === "hello") {
       enqueuePacket({ _event: "hello", pid: peerId }, peerId);
     } else if (msg.type === "offer" && msg.sdp) {
       try {
@@ -355,7 +357,7 @@
         return fallback;
       }
       const u = new URL("./c.html", window.location.href).href + "?r=" + encodeURIComponent(code);
-      return u.length <= 132 ? u : fallback;
+      return u.length <= 228 ? u : fallback;
     } catch (_) {
       return fallback;
     }
