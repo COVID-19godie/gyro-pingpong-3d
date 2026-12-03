@@ -349,18 +349,7 @@
   }
 
   function getControllerUrl(code) {
-    const fallback = "https://covid-19godie.github.io/gyro-pingpong-3d/?r=" + encodeURIComponent(code);
-    try {
-      const h = window.location.hostname;
-      const p = window.location.protocol;
-      if (!h || h === "127.0.0.1" || h === "localhost" || (p !== "https:" && p !== "http:")) {
-        return fallback;
-      }
-      const u = new URL("./c.html", window.location.href).href + "?r=" + encodeURIComponent(code);
-      return u.length <= 228 ? u : fallback;
-    } catch (_) {
-      return fallback;
-    }
+    return "https://covid-19godie.github.io/gyro-pingpong-3d/?r=" + encodeURIComponent(code);
   }
 
   window.PPWebBridge = {
