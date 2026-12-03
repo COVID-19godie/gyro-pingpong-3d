@@ -2,13 +2,14 @@ extends RefCounted
 ## Pure-GDScript ISO/IEC 18004 QR Code generator (Byte mode, Error Correction L, Versions 1-4).
 ## Works identically on Windows, macOS, and Linux with zero external dependencies.
 
-# Version 1..5 capacities for EC Level L: [size, data_codewords, ec_codewords, align_pos]
+# Version 1..6 capacities for EC Level L: [size, data_codewords, ec_per_block, blocks, align_pos]
 const VERSIONS := {
-	1: [21, 19, 7, []],
-	2: [25, 34, 10, [18]],
-	3: [29, 55, 15, [22]],
-	4: [33, 80, 20, [26]],
-	5: [37, 108, 26, [30]],
+	1: [21, 19, 7, 1, []],
+	2: [25, 34, 10, 1, [18]],
+	3: [29, 55, 15, 1, [22]],
+	4: [33, 80, 20, 1, [26]],
+	5: [37, 108, 26, 1, [30]],
+	6: [41, 136, 18, 2, [34]],
 }
 
 static var _gf_exp: PackedInt32Array = PackedInt32Array()
@@ -26,13 +27,29 @@ static func generate_texture(text: String, module_px: int = 8) -> ImageTexture:
 	var size: int = cfg[0]
 	var data_cw: int = cfg[1]
 	var ec_cw: int = cfg[2]
-	var align_list: Array = cfg[3]
+	var blocks: int = cfg[3]
+	var align_list: Array = cfg[4]
 
 	var codewords := _encode_data(bytes, data_cw)
-	var ec := _rs_encode(codewords, ec_cw)
 	var all_cw := PackedByteArray()
-	all_cw.append_array(codewords)
-	all_cw.append_array(ec)
+	if blocks == 1:
+		var ec := _rs_encode(codewords, ec_cw)
+		all_cw.append_array(codewords)
+		all_cw.append_array(ec)
+	else:
+		var blk_len := data_cw / blocks
+		var data_blocks: Array[PackedByteArray] = []
+		var ec_blocks: Array[PackedByteArray] = []
+		for b in range(blocks):
+			var slice := codewords.slice(b * blk_len, (b + 1) * blk_len)
+			data_blocks.append(slice)
+			ec_blocks.append(_rs_encode(slice, ec_cw))
+		for i in range(blk_len):
+			for b in range(blocks):
+				all_cw.append(data_blocks[b][i])
+		for i in range(ec_cw):
+			for b in range(blocks):
+				all_cw.append(ec_blocks[b][i])
 
 	# Build base matrix (-1 = empty, 0 = white, 1 = black) and function mask
 	var mat := PackedInt32Array()
@@ -87,7 +104,7 @@ static func generate_texture(text: String, module_px: int = 8) -> ImageTexture:
 
 static func _pick_version(byte_len: int) -> int:
 	# 4-bit mode + 8-bit count + payload + 4-bit terminator -> need 2 + byte_len bytes <= data_cw
-	for v in [1, 2, 3, 4, 5]:
+	for v in [1, 2, 3, 4, 5, 6]:
 		if byte_len + 2 <= int(VERSIONS[v][1]):
 			return v
 	return -1
