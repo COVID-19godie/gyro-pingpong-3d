@@ -1,0 +1,7 @@
+.godot/
+build/
+apple_watch/build/
+apple_watch/dd/
+apple_watch/dd_watch/
+*.xcuserstate
+.DS_Store

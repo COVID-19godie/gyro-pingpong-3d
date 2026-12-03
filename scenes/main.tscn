@@ -1,0 +1,578 @@
+[gd_scene load_steps=19 format=3 uid="uid://c8pingpongmain"]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/sensor_provider.gd" id="2_sensor"]
+[ext_resource type="Script" path="res://scripts/ball.gd" id="3_ball"]
+[ext_resource type="Script" path="res://scripts/paddle_controller.gd" id="4_paddle"]
+[ext_resource type="Script" path="res://scripts/ai_opponent.gd" id="5_ai"]
+[ext_resource type="Script" path="res://scripts/companion_server.gd" id="6_comp"]
+[ext_resource type="FontFile" path="res://resources/STHeitiMedium.ttc" id="7_cfont"]
+[ext_resource type="Script" path="res://scripts/lan_coop.gd" id="8_lan"]
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 1
+background_color = Color(0.047, 0.07, 0.11, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.7, 0.78, 0.9, 1)
+ambient_light_energy = 0.65
+
+[sub_resource type="BoxMesh" id="BoxMesh_table"]
+size = Vector3(1.525, 0.04, 2.74)
+
+[sub_resource type="StandardMaterial3D" id="Mat_table"]
+albedo_color = Color(0.07, 0.24, 0.45, 1)
+roughness = 0.45
+
+[sub_resource type="BoxMesh" id="BoxMesh_net"]
+size = Vector3(1.62, 0.1525, 0.015)
+
+[sub_resource type="StandardMaterial3D" id="Mat_net"]
+transparency = 1
+albedo_color = Color(0.9, 0.95, 1.0, 0.45)
+
+[sub_resource type="SphereMesh" id="SphereMesh_ball"]
+radius = 0.02
+height = 0.04
+
+[sub_resource type="StandardMaterial3D" id="Mat_ball"]
+albedo_color = Color(1, 0.96, 0.88, 1)
+emission_enabled = true
+emission = Color(1, 0.92, 0.78, 1)
+emission_energy_multiplier = 0.45
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_shadow"]
+top_radius = 0.032
+bottom_radius = 0.032
+height = 0.002
+
+[sub_resource type="StandardMaterial3D" id="Mat_shadow"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0, 0, 0.55)
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+inner_radius = 0.09
+outer_radius = 0.11
+
+[sub_resource type="StandardMaterial3D" id="Mat_ring"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.2, 0.88, 1.0, 0.78)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_paddle"]
+top_radius = 0.085
+bottom_radius = 0.085
+height = 0.012
+
+[sub_resource type="StandardMaterial3D" id="Mat_player_paddle"]
+transparency = 1
+albedo_color = Color(0.22, 0.78, 1.0, 0.28)
+emission_enabled = true
+emission = Color(0.2, 0.75, 1.0, 1)
+emission_energy_multiplier = 0.7
+rim_enabled = true
+rim = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_ai_paddle"]
+albedo_color = Color(0.88, 0.22, 0.22, 1)
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Mat_p2_paddle"]
+transparency = 1
+albedo_color = Color(0.95, 0.28, 0.42, 0.35)
+emission_enabled = true
+emission = Color(0.95, 0.24, 0.38, 1)
+emission_energy_multiplier = 0.7
+rim_enabled = true
+rim = 0.85
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.906, -0.258, 0.335, 0, 0.792, 0.61, -0.422, -0.553, 0.718, 2.5, 4.2, 2.8)
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.945, 0.326, 0, -0.326, 0.945, 0, 1.48, 2.38)
+fov = 58.0
+
+[node name="Table" type="Node3D" parent="."]
+
+[node name="TableTop" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0)
+mesh = SubResource("BoxMesh_table")
+surface_material_override/0 = SubResource("Mat_table")
+
+[node name="Net" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.836, 0)
+mesh = SubResource("BoxMesh_net")
+surface_material_override/0 = SubResource("Mat_net")
+
+[node name="Ball" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+script = ExtResource("3_ball")
+
+[node name="BallMesh" type="MeshInstance3D" parent="Ball"]
+mesh = SubResource("SphereMesh_ball")
+surface_material_override/0 = SubResource("Mat_ball")
+
+[node name="BallShadow" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("CylinderMesh_shadow")
+surface_material_override/0 = SubResource("Mat_shadow")
+
+[node name="TimingRing" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("TorusMesh_ring")
+surface_material_override/0 = SubResource("Mat_ring")
+
+[node name="SensorProvider" type="Node" parent="."]
+script = ExtResource("2_sensor")
+
+[node name="SensorProviderP2" type="Node" parent="."]
+script = ExtResource("2_sensor")
+player_id = 2
+
+[node name="CompanionServer" type="Node" parent="."]
+script = ExtResource("6_comp")
+sensor_path = NodePath("../SensorProvider")
+sensor_p2_path = NodePath("../SensorProviderP2")
+
+[node name="LanCoop" type="Node" parent="."]
+script = ExtResource("8_lan")
+ball_path = NodePath("../Ball")
+p1_paddle_path = NodePath("../PlayerPaddle")
+p2_paddle_path = NodePath("../Player2Paddle")
+sensor_p1_path = NodePath("../SensorProvider")
+sensor_p2_path = NodePath("../SensorProviderP2")
+
+[node name="PlayerPaddle" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.02, 1.48)
+script = ExtResource("4_paddle")
+sensor_path = NodePath("../SensorProvider")
+ball_path = NodePath("../Ball")
+
+[node name="BladeMesh" type="MeshInstance3D" parent="PlayerPaddle"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+mesh = SubResource("CylinderMesh_paddle")
+surface_material_override/0 = SubResource("Mat_player_paddle")
+
+[node name="AIOpponent" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.02, -1.52)
+script = ExtResource("5_ai")
+ball_path = NodePath("../Ball")
+
+[node name="BladeMesh" type="MeshInstance3D" parent="AIOpponent"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+mesh = SubResource("CylinderMesh_paddle")
+surface_material_override/0 = SubResource("Mat_ai_paddle")
+
+[node name="Player2Paddle" type="Node3D" parent="."]
+visible = false
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.02, -1.48)
+script = ExtResource("4_paddle")
+sensor_path = NodePath("../SensorProviderP2")
+ball_path = NodePath("../Ball")
+is_player_two = true
+
+[node name="BladeMesh" type="MeshInstance3D" parent="Player2Paddle"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+mesh = SubResource("CylinderMesh_paddle")
+surface_material_override/0 = SubResource("Mat_p2_paddle")
+
+[node name="Scoreboard3D" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.98, 0)
+
+[node name="ScoreLabel3D" type="Label3D" parent="Scoreboard3D"]
+billboard = 1
+text = "00  :  00"
+font = ExtResource("7_cfont")
+font_size = 110
+pixel_size = 0.0055
+outline_size = 10
+modulate = Color(0.25, 0.9, 1, 1)
+
+[node name="RallyLabel3D" type="Label3D" parent="Scoreboard3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, 0)
+billboard = 1
+text = "YOU vs AI | 连击 0"
+font = ExtResource("7_cfont")
+font_size = 52
+pixel_size = 0.005
+modulate = Color(0.85, 0.9, 0.98, 0.95)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="SplitScreen" type="HBoxContainer" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="P1Container" type="SubViewportContainer" parent="HUD/SplitScreen"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+stretch = true
+
+[node name="P1Viewport" type="SubViewport" parent="HUD/SplitScreen/P1Container"]
+handle_input_locally = false
+size = Vector2i(638, 720)
+render_target_update_mode = 4
+
+[node name="P1Cam" type="Camera3D" parent="HUD/SplitScreen/P1Container/P1Viewport"]
+transform = Transform3D(1, 0, 0, 0, 0.945, 0.326, 0, -0.326, 0.945, 0, 1.48, 2.38)
+fov = 62.0
+
+[node name="Divider" type="ColorRect" parent="HUD/SplitScreen"]
+custom_minimum_size = Vector2(4, 0)
+layout_mode = 2
+color = Color(0.22, 0.78, 1, 0.85)
+
+[node name="P2Container" type="SubViewportContainer" parent="HUD/SplitScreen"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+stretch = true
+
+[node name="P2Viewport" type="SubViewport" parent="HUD/SplitScreen/P2Container"]
+handle_input_locally = false
+size = Vector2i(638, 720)
+render_target_update_mode = 4
+
+[node name="P2Cam" type="Camera3D" parent="HUD/SplitScreen/P2Container/P2Viewport"]
+transform = Transform3D(-1, 0, 0, 0, 0.945, -0.326, 0, 0.326, 0.945, 0, 1.48, -2.38)
+fov = 62.0
+
+[node name="TopLeft" type="VBoxContainer" parent="HUD"]
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 560.0
+offset_bottom = 140.0
+theme_override_constants/separation = 8
+
+[node name="ModeLabel" type="Label" parent="HUD/TopLeft"]
+layout_mode = 2
+text = "11分制 (普通) · 桌面鼠标模拟"
+
+[node name="Buttons" type="HBoxContainer" parent="HUD/TopLeft"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ModeBtn" type="Button" parent="HUD/TopLeft/Buttons"]
+layout_mode = 2
+text = "切换模式"
+
+[node name="DiffBtn" type="Button" parent="HUD/TopLeft/Buttons"]
+layout_mode = 2
+text = "切换难度"
+
+[node name="QRBtn" type="Button" parent="HUD/TopLeft/Buttons"]
+layout_mode = 2
+text = "手机扫码联动"
+
+[node name="SettingsBtn" type="Button" parent="HUD/TopLeft/Buttons"]
+layout_mode = 2
+text = "控制设置"
+
+[node name="LanBtn" type="Button" parent="HUD/TopLeft/Buttons"]
+layout_mode = 2
+text = "双电脑联机"
+
+[node name="TopRight" type="HBoxContainer" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = 18.0
+offset_right = -20.0
+offset_bottom = 68.0
+grow_horizontal = 0
+alignment = 2
+theme_override_constants/separation = 10
+
+[node name="CalibBtn" type="Button" parent="HUD/TopRight"]
+layout_mode = 2
+text = "一键归零 (C)"
+
+[node name="PauseBtn" type="Button" parent="HUD/TopRight"]
+layout_mode = 2
+text = "暂停"
+
+[node name="FeedbackLabel" type="Label" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -120.0
+offset_right = 240.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 42
+text = "Perfect!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="QRPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -220.0
+offset_right = 220.0
+offset_bottom = 220.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="HUD/QRPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Title" type="Label" parent="HUD/QRPanel/VBox"]
+layout_mode = 2
+text = "手机浏览器扫码当球拍"
+horizontal_alignment = 1
+
+[node name="QRTexture" type="TextureRect" parent="HUD/QRPanel/VBox"]
+custom_minimum_size = Vector2(240, 240)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="URLLabel" type="Label" parent="HUD/QRPanel/VBox"]
+layout_mode = 2
+text = "正在启动..."
+horizontal_alignment = 1
+
+[node name="MatchOverPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = -80.0
+offset_right = 150.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="HUD/MatchOverPanel"]
+layout_mode = 2
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="HUD/MatchOverPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "比赛结束"
+horizontal_alignment = 1
+
+[node name="RestartBtn" type="Button" parent="HUD/MatchOverPanel/VBox"]
+layout_mode = 2
+text = "再来一局"
+
+[node name="SettingsPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -230.0
+offset_right = 260.0
+offset_bottom = 230.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="HUD/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+text = "自定义控制设置"
+horizontal_alignment = 1
+
+[node name="PresetRow" type="HBoxContainer" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WiiPresetBtn" type="Button" parent="HUD/SettingsPanel/VBox/PresetRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "经典 Wii 休闲预设"
+
+[node name="FreePresetBtn" type="Button" parent="HUD/SettingsPanel/VBox/PresetRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "自由体感预设"
+
+[node name="FHRow" type="HBoxContainer" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="HUD/SettingsPanel/VBox/FHRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "正反手切换"
+
+[node name="FHOption" type="OptionButton" parent="HUD/SettingsPanel/VBox/FHRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HandRow" type="HBoxContainer" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="HUD/SettingsPanel/VBox/HandRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "持拍手"
+
+[node name="HandOption" type="OptionButton" parent="HUD/SettingsPanel/VBox/HandRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MoveAssistLabel" type="Label" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+text = "移动自动辅助: 35%"
+
+[node name="MoveAssistSlider" type="HSlider" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+max_value = 0.9
+step = 0.05
+value = 0.85
+
+[node name="PtrSensLabel" type="Label" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+text = "手机移动灵敏度: 1.25x"
+
+[node name="PtrSensSlider" type="HSlider" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+min_value = 0.5
+max_value = 2.5
+step = 0.05
+value = 1.25
+
+[node name="SwingSensLabel" type="Label" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+text = "挥拍触发灵敏度: 1.00x"
+
+[node name="SwingSensSlider" type="HSlider" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+min_value = 0.5
+max_value = 2.0
+step = 0.05
+value = 1.0
+
+[node name="AimAssistLabel" type="Label" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+text = "台内落点辅助: 42%"
+
+[node name="AimAssistSlider" type="HSlider" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+max_value = 0.65
+step = 0.05
+value = 0.42
+
+[node name="CloseBtn" type="Button" parent="HUD/SettingsPanel/VBox"]
+layout_mode = 2
+text = "保存并关闭"
+
+[node name="LanPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -170.0
+offset_right = 240.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="HUD/LanPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Title" type="Label" parent="HUD/LanPanel/VBox"]
+layout_mode = 2
+text = "双电脑局域网全屏联机（不分屏）"
+horizontal_alignment = 1
+
+[node name="LanStatusLabel" type="Label" parent="HUD/LanPanel/VBox"]
+layout_mode = 2
+text = "同一 Wi-Fi 下两台 Mac 各看各的全屏视角"
+horizontal_alignment = 1
+
+[node name="HostBtn" type="Button" parent="HUD/LanPanel/VBox"]
+layout_mode = 2
+text = "作为主机创建房间 (P1视角)"
+
+[node name="JoinBtn" type="Button" parent="HUD/LanPanel/VBox"]
+layout_mode = 2
+text = "自动搜索并加入房间 (P2视角)"
+
+[node name="IPRow" type="HBoxContainer" parent="HUD/LanPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="IPEdit" type="LineEdit" parent="HUD/LanPanel/VBox/IPRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "或输入主机 IP 如 192.168.1.10"
+
+[node name="ConnectIPBtn" type="Button" parent="HUD/LanPanel/VBox/IPRow"]
+layout_mode = 2
+text = "直连"
+
+[node name="CloseLanBtn" type="Button" parent="HUD/LanPanel/VBox"]
+layout_mode = 2
+text = "关闭"
+
+[node name="BottomHint" type="Label" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -36.0
+offset_right = 260.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "桌面调试：移动鼠标调拍面 · 左键/空格挥拍 · C 键归零"
+horizontal_alignment = 1
+
+[connection signal="pressed" from="HUD/TopLeft/Buttons/ModeBtn" to="." method="_on_switch_mode_pressed"]
+[connection signal="pressed" from="HUD/TopLeft/Buttons/DiffBtn" to="." method="_on_switch_diff_pressed"]
+[connection signal="pressed" from="HUD/TopLeft/Buttons/QRBtn" to="." method="_on_qr_connect_pressed"]
+[connection signal="pressed" from="HUD/TopLeft/Buttons/SettingsBtn" to="." method="_on_settings_pressed"]
+[connection signal="pressed" from="HUD/TopLeft/Buttons/LanBtn" to="." method="_on_lan_btn_pressed"]
+[connection signal="pressed" from="HUD/TopRight/CalibBtn" to="." method="_on_calibrate_pressed"]
+[connection signal="pressed" from="HUD/TopRight/PauseBtn" to="." method="_on_pause_pressed"]
+[connection signal="pressed" from="HUD/MatchOverPanel/VBox/RestartBtn" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="HUD/SettingsPanel/VBox/PresetRow/WiiPresetBtn" to="." method="_on_wii_preset_pressed"]
+[connection signal="pressed" from="HUD/SettingsPanel/VBox/PresetRow/FreePresetBtn" to="." method="_on_free_preset_pressed"]
+[connection signal="pressed" from="HUD/SettingsPanel/VBox/CloseBtn" to="." method="_on_settings_close_pressed"]
+[connection signal="pressed" from="HUD/LanPanel/VBox/HostBtn" to="." method="_on_lan_host_pressed"]
+[connection signal="pressed" from="HUD/LanPanel/VBox/JoinBtn" to="." method="_on_lan_join_pressed"]
+[connection signal="pressed" from="HUD/LanPanel/VBox/IPRow/ConnectIPBtn" to="." method="_on_lan_connect_ip_pressed"]
+[connection signal="pressed" from="HUD/LanPanel/VBox/CloseLanBtn" to="." method="_on_lan_close_pressed"]

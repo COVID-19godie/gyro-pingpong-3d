@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Gyro PingPong 3D - 无线球拍</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0; padding: 18px;
+    background: radial-gradient(circle at top, #0f172a, #020617);
+    color: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    min-height: 100dvh; text-align: center;
+    transition: background 0.1s ease;
+    overflow: hidden;
+  }
+  body.flash-hit { background: radial-gradient(circle, #1d4ed8, #020617); }
+  body.flash-smash { background: radial-gradient(circle, #c2410c, #020617); }
+
+  .badge {
+    padding: 8px 16px; border-radius: 999px;
+    background: #1e293b; font-size: 14px; font-weight: 600; color: #94a3b8;
+    border: 1px solid #334155;
+  }
+  .badge.ok { background: #064e3b; color: #34d399; border-color: #10b981; }
+  .badge.warn { background: #451a03; color: #fbbf24; border-color: #f59e0b; }
+
+  .stage {
+    perspective: 700px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    flex: 1; width: 100%;
+  }
+
+  .racket {
+    position: relative;
+    width: 190px; height: 270px;
+    transform-style: preserve-3d;
+    transition: transform 0.04s linear;
+    cursor: pointer;
+  }
+  .blade {
+    width: 180px; height: 195px; margin: 0 auto;
+    border-radius: 50% 50% 46% 46%;
+    background: radial-gradient(circle at 32% 30%, #f87171, #dc2626 60%, #7f1d1d);
+    border: 5px solid #e2e8f0;
+    box-shadow: 0 20px 45px rgba(220, 38, 38, 0.35), inset 0 4px 12px rgba(255,255,255,0.25);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .blade-ring {
+    width: 112px; height: 112px; border-radius: 50%;
+    border: 2px dashed rgba(255,255,255,0.35);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 17px; letter-spacing: 1px;
+  }
+  .handle {
+    width: 32px; height: 84px; margin: -8px auto 0;
+    background: linear-gradient(90deg, #b45309, #d97706 45%, #92400e);
+    border-radius: 6px 6px 14px 14px;
+    border: 2px solid #78350f;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.45);
+  }
+  .racket.disconnected { opacity: 0.38; filter: grayscale(0.7); }
+
+  .power-wrap {
+    width: 220px; height: 10px; border-radius: 999px;
+    background: #1e293b; overflow: hidden; margin-top: 14px;
+    border: 1px solid #334155;
+  }
+  .power-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444);
+    transition: width 0.06s linear;
+  }
+
+  .telemetry { font-family: monospace; font-size: 12px; color: #64748b; margin-top: 8px; }
+  .hint-box {
+    background: #450a0a; border: 1px solid #ef4444; color: #fecaca;
+    padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-top: 8px;
+    display: none; max-width: 340px;
+  }
+
+  .actions { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 8px; width: 100%; }
+  .btn {
+    flex: 1; padding: 13px 12px;
+    border: none; border-radius: 14px; font-size: 15px; font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-primary { background: #38bdf8; color: #0f172a; }
+  .btn-secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+  .btn-dark { background: #090d16; color: #94a3b8; border: 1px solid #1e293b; }
+
+  /* 黑屏省电防误触遮罩（假锁屏） */
+  #blackLockOverlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #000000;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    color: #334155; font-size: 14px; letter-spacing: 1px;
+    touch-action: none;
+  }
+  #blackLockOverlay.active { display: flex; }
+  .wiiu-hud {
+    display: none; width: 100%; max-width: 340px; margin: 10px auto 0;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid #38bdf8;
+    border-radius: 16px; padding: 10px 14px;
+    box-shadow: 0 6px 20px rgba(2, 132, 199, 0.25);
+  }
+  .wiiu-row { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .wiiu-score { font-size: 22px; color: #f8fafc; letter-spacing: 1px; }
+  .wiiu-pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; background: #0284c7; color: #fff; }
+  .wiiu-pill.bh { background: #ea580c; }
+  .wiiu-timing { margin-top: 8px; height: 8px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+  .wiiu-timing-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #facc15); transition: width 0.05s linear; }
+</style>
+</head>
+<body>
+  <div style="width:100%;">
+    <div id="status" class="badge">1/3 Ready · Tap below to enable Gyro</div>
+    <div id="envWarn" class="hint-box"></div>
+    <div id="wiiuHud" class="wiiu-hud">
+      <div class="wiiu-row">
+        <span class="wiiu-score" id="wiiuScore">00 : 00</span>
+        <span id="wiiuRally" style="font-size:13px;color:#94a3b8;">Rally 0</span>
+        <span id="wiiuFh" class="wiiu-pill">FH</span>
+      </div>
+      <div class="wiiu-timing"><div id="wiiuTimingFill" class="wiiu-timing-fill"></div></div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div id="racket" class="racket disconnected">
+      <div class="blade">
+        <div class="blade-ring" id="racketLabel">Standby</div>
+      </div>
+      <div class="handle"></div>
+    </div>
+    <div class="power-wrap"><div id="powerBar" class="power-bar"></div></div>
+    <div class="telemetry" id="telemetry">Tap below to enable Gyroscope & connect to Mac</div>
+  </div>
+
+  <div class="actions">
+    <button id="btnStart" class="btn btn-primary">Enable Gyro & Spawn Paddle</button>
+    <div class="row" id="ctrlRow1" style="display:none;">
+      <button id="btnCalib" class="btn btn-secondary">Calibrate</button>
+      <button id="btnToggleFH" class="btn btn-secondary">FH / BH</button>
+    </div>
+    <div class="row" id="ctrlRow2" style="display:none;">
+      <button id="btnSwing" class="btn btn-secondary">Tap Swing</button>
+      <button id="btnBlackLock" class="btn btn-dark">Black Screen Lock</button>
+    </div>
+  </div>
+
+  <div id="blackLockOverlay">
+    <div>Black Screen Lock Active (Sensors Running)</div>
+    <div style="margin-top:12px; font-size:12px; color:#1e293b;">Hold screen for 0.8s to unlock</div>
+  </div>
+
+<script>
+const statusEl = document.getElementById('status');
+const envWarnEl = document.getElementById('envWarn');
+const telEl = document.getElementById('telemetry');
+const racketEl = document.getElementById('racket');
+const racketLabelEl = document.getElementById('racketLabel');
+const powerBarEl = document.getElementById('powerBar');
+const btnStart = document.getElementById('btnStart');
+const ctrlRow1 = document.getElementById('ctrlRow1');
+const ctrlRow2 = document.getElementById('ctrlRow2');
+const btnCalib = document.getElementById('btnCalib');
+const btnToggleFH = document.getElementById('btnToggleFH');
+const btnSwing = document.getElementById('btnSwing');
+const btnBlackLock = document.getElementById('btnBlackLock');
+const blackLockOverlay = document.getElementById('blackLockOverlay');
+
+let ws = null;
+let latestQuat = [0, 0, 0, 1];
+let latestAccel = [0, 0, 0];
+let latestGyro = [0, 0, 0];
+let zeroEuler = null;
+let lastEuler = { a: 0, b: 0, g: 0 };
+let lastSend = 0;
+let audioCtx = null;
+let wakeLock = null;
+let unlockTimer = null;
+let gravEst = [0, 0, 9.81];
+
+const ua = navigator.userAgent.toLowerCase();
+if (ua.includes('micromessenger') || ua.includes('qq/') || ua.includes('weibo')) {
+  envWarnEl.style.display = 'block';
+  envWarnEl.textContent = '检测到微信/内置浏览器，可能拦截陀螺仪或自签证书。请点右上角「在 Safari / 系统浏览器中打开」。';
+}
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && ws && ws.readyState === WebSocket.OPEN) {
+    requestWakeLock();
+  }
+});
+
+// W3C DeviceOrientation (Z-X'-Y'' intrinsic) -> Godot 3D world quaternion
+// Matches Three.js DeviceOrientationControls: YXZ(beta, alpha, -gamma) * q(-90deg X)
+function eulerToQuat(alphaDeg, betaDeg, gammaDeg) {
+  const deg2rad = Math.PI / 180;
+  const alpha = (alphaDeg || 0) * deg2rad; // Z
+  const beta = (betaDeg || 0) * deg2rad;   // X'
+  const gamma = (gammaDeg || 0) * deg2rad; // Y''
+
+  // Intrinsic Z-X'-Y'' == Extrinsic Y-X-Z? In Three.js YXZ:
+  const c1 = Math.cos(beta / 2), s1 = Math.sin(beta / 2);
+  const c2 = Math.cos(alpha / 2), s2 = Math.sin(alpha / 2);
+  const c3 = Math.cos(-gamma / 2), s3 = Math.sin(-gamma / 2);
+
+  // YXZ Euler -> Quaternion
+  const qx = s1 * c2 * c3 + c1 * s2 * s3;
+  const qy = c1 * s2 * c3 - s1 * c2 * s3;
+  const qz = c1 * c2 * s3 - s1 * s2 * c3;
+  const qw = c1 * c2 * c3 + s1 * s2 * s3;
+
+  // Rotate -90 deg around X so upright phone facing player is identity
+  const k = Math.SQRT1_2; // cos(-45deg) = sqrt(0.5), sin(-45deg) = -sqrt(0.5)
+  // q_world = q * q_rotX(-90)
+  return [
+    qx * k - qw * k,
+    qy * k + qz * k,
+    qz * k - qy * k,
+    qw * k + qx * k
+  ];
+}
+
+function updateRacketVisual(alpha, beta, gamma) {
+  if (!zeroEuler) zeroEuler = { a: alpha, b: beta, g: gamma };
+  let da = alpha - zeroEuler.a;
+  if (da > 180) da -= 360;
+  if (da < -180) da += 360;
+  const db = beta - zeroEuler.b;
+  const dg = gamma - zeroEuler.g;
+  racketEl.style.transform = `rotateX(${Math.max(-55, Math.min(55, db)).toFixed(1)}deg) rotateY(${Math.max(-55, Math.min(55, -da)).toFixed(1)}deg) rotateZ(${Math.max(-45, Math.min(45, dg)).toFixed(1)}deg)`;
+}
+
+function triggerHaptic(kind) {
+  if (navigator.vibrate) {
+    if (kind === 'smash') navigator.vibrate([55, 18, 45]);
+    else if (kind === 'hit') navigator.vibrate(32);
+    else if (kind === 'bounce') navigator.vibrate(12);
+  }
+  document.body.classList.remove('flash-hit', 'flash-smash');
+  if (kind === 'smash') {
+    document.body.classList.add('flash-smash');
+    racketLabelEl.textContent = '扣杀!';
+  } else if (kind === 'hit') {
+    document.body.classList.add('flash-hit');
+    racketLabelEl.textContent = '击中!';
+  }
+  setTimeout(() => {
+    document.body.classList.remove('flash-hit', 'flash-smash');
+    if (ws && ws.readyState === WebSocket.OPEN) racketLabelEl.textContent = window.playerBadge || '已联动';
+  }, 160);
+
+  if (audioCtx && (kind === 'hit' || kind === 'smash' || kind === 'bounce')) {
+    try {
+      const now = audioCtx.currentTime;
+      // Crisp ping-pong wood click
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = kind === 'smash' ? 460 : (kind === 'hit' ? 310 : 520);
+      gain.gain.setValueAtTime(kind === 'smash' ? 0.35 : (kind === 'hit' ? 0.2 : 0.08), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.07);
+
+      // Low-frequency 75Hz tactile speaker thump (gives physical vibration feel on iOS too)
+      if (kind !== 'bounce') {
+        const sub = audioCtx.createOscillator();
+        const subGain = audioCtx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(kind === 'smash' ? 90 : 72, now);
+        sub.frequency.exponentialRampToValueAtTime(38, now + 0.08);
+        subGain.gain.setValueAtTime(kind === 'smash' ? 0.55 : 0.32, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        sub.connect(subGain); subGain.connect(audioCtx.destination);
+        sub.start(now); sub.stop(now + 0.09);
+      }
+    } catch (_) {}
+  }
+}
+
+function connectWS() {
+  statusEl.textContent = '2/3 正在连接 Mac WebSocket...';
+  statusEl.className = 'badge warn';
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  ws = new WebSocket(proto + location.host);
+  ws.onopen = () => {
+    statusEl.textContent = '3/3 已联动 Mac · 移动与挥动手机控拍';
+    statusEl.className = 'badge ok';
+    racketEl.classList.remove('disconnected');
+    racketLabelEl.textContent = '已联动';
+    btnStart.style.display = 'none';
+    ctrlRow1.style.display = 'flex';
+    ctrlRow2.style.display = 'flex';
+    requestWakeLock();
+  };
+  ws.onerror = () => {
+    statusEl.textContent = 'WebSocket 连接失败，请点重试';
+    statusEl.className = 'badge warn';
+  };
+  ws.onclose = () => {
+    statusEl.textContent = '连接已断开 · 点击下方重连';
+    statusEl.className = 'badge warn';
+    racketEl.classList.add('disconnected');
+    racketLabelEl.textContent = '已断开';
+    btnStart.style.display = 'block';
+  };
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.assigned_player) {
+        const pid = msg.assigned_player;
+        window.playerBadge = pid === 2 ? 'P2 Red' : 'P1 Blue';
+        racketLabelEl.textContent = window.playerBadge;
+        statusEl.textContent = `3/3 Linked (${window.playerBadge}) · Wii U Gyro Active`;
+        const wiiuHud = document.getElementById('wiiuHud');
+        if (wiiuHud) wiiuHud.style.display = 'block';
+        const blade = document.querySelector('.blade');
+        if (pid === 1 && blade) {
+          blade.style.background = 'radial-gradient(circle at 32% 30%, #38bdf8, #0284c7 60%, #0c4a6e)';
+        }
+      }
+      if (msg.hud) {
+        const h = msg.hud;
+        const sc = document.getElementById('wiiuScore');
+        const rl = document.getElementById('wiiuRally');
+        const fh = document.getElementById('wiiuFh');
+        const tf = document.getElementById('wiiuTimingFill');
+        if (sc) sc.textContent = `${String(h.p1).padStart(2,'0')} : ${String(h.p2).padStart(2,'0')}`;
+        if (rl) rl.textContent = `Rally ${h.rally}`;
+        if (fh) {
+          fh.textContent = h.fh ? 'FH' : 'BH';
+          fh.className = 'wiiu-pill' + (h.fh ? '' : ' bh');
+        }
+        if (tf) tf.style.width = h.incoming ? `${Math.round(h.ball * 100)}%` : '0%';
+      }
+      if (msg.haptic) triggerHaptic(msg.haptic);
+    } catch (_) {}
+  };
+}
+
+function sendPacket(swingFlag = false) {
+  const now = performance.now();
+  if (!swingFlag && now - lastSend < 16) return;
+  lastSend = now;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({
+      q: latestQuat,
+      a: latestAccel,
+      g: latestGyro,
+      swing: swingFlag
+    }));
+  }
+}
+
+btnStart.addEventListener('click', async () => {
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Silent keep-alive oscillator at zero gain to prevent mobile browser sleep
+    const silentOsc = audioCtx.createOscillator();
+    const silentGain = audioCtx.createGain();
+    silentGain.gain.value = 0.0001;
+    silentOsc.connect(silentGain); silentGain.connect(audioCtx.destination);
+    silentOsc.start();
+
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const res1 = await DeviceOrientationEvent.requestPermission();
+      if (res1 !== 'granted') {
+        envWarnEl.style.display = 'block';
+        envWarnEl.textContent = '陀螺仪权限被拒绝，请在浏览器设置中允许动作与方向访问。';
+        return;
+      }
+    }
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      await DeviceMotionEvent.requestPermission();
+    }
+  } catch (e) {
+    envWarnEl.style.display = 'block';
+    envWarnEl.textContent = '传感器授权异常: ' + e.message;
+  }
+
+  window.addEventListener('deviceorientation', (e) => {
+    const a = e.alpha || 0, b = e.beta || 0, g = e.gamma || 0;
+    lastEuler = { a, b, g };
+    latestQuat = eulerToQuat(a, b, g);
+    updateRacketVisual(a, b, g);
+    telEl.textContent = `姿态 α:${a.toFixed(0)}° β:${b.toFixed(0)}° γ:${g.toFixed(0)}°`;
+    sendPacket(false);
+  });
+
+  window.addEventListener('devicemotion', (e) => {
+    const a = e.acceleration;
+    const ag = e.accelerationIncludingGravity;
+    if (a && a.x !== null && a.y !== null && a.z !== null) {
+      latestAccel = [a.x, a.y, a.z];
+    } else if (ag) {
+      // High-pass filter to strip gravity when e.acceleration is unavailable
+      const ax = ag.x || 0, ay = ag.y || 0, az = ag.z || 0;
+      gravEst[0] = 0.88 * gravEst[0] + 0.12 * ax;
+      gravEst[1] = 0.88 * gravEst[1] + 0.12 * ay;
+      gravEst[2] = 0.88 * gravEst[2] + 0.12 * az;
+      latestAccel = [ax - gravEst[0], ay - gravEst[1], az - gravEst[2]];
+    }
+    const r = e.rotationRate || {};
+    latestGyro = [(r.beta || 0) * Math.PI / 180, (r.alpha || 0) * Math.PI / 180, (r.gamma || 0) * Math.PI / 180];
+    const mag = Math.hypot(latestAccel[0], latestAccel[1], latestAccel[2]);
+    powerBarEl.style.width = `${Math.min(100, mag * 5.0).toFixed(0)}%`;
+  });
+
+  connectWS();
+});
+
+btnSwing.addEventListener('click', () => {
+  latestAccel = [0, 0, -16];
+  sendPacket(true);
+  triggerHaptic('hit');
+});
+
+btnToggleFH.addEventListener('click', () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ toggle_fh: true }));
+    triggerHaptic('bounce');
+  }
+});
+
+racketEl.addEventListener('click', () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    latestAccel = [0, 0, -16];
+    sendPacket(true);
+    triggerHaptic('hit');
+  }
+});
+
+btnCalib.addEventListener('click', () => {
+  zeroEuler = { ...lastEuler };
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ calibrate: true }));
+    triggerHaptic('bounce');
+  }
+});
+
+btnBlackLock.addEventListener('click', () => {
+  blackLockOverlay.classList.add('active');
+  requestWakeLock();
+});
+
+function startUnlock() {
+  unlockTimer = setTimeout(() => {
+    blackLockOverlay.classList.remove('active');
+  }, 800);
+}
+function cancelUnlock() {
+  if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
+}
+blackLockOverlay.addEventListener('touchstart', startUnlock);
+blackLockOverlay.addEventListener('touchend', cancelUnlock);
+blackLockOverlay.addEventListener('mousedown', startUnlock);
+blackLockOverlay.addEventListener('mouseup', cancelUnlock);
+</script>
+</body>
+</html>
