@@ -260,7 +260,7 @@ function triggerHaptic(kind) {
   }
   setTimeout(() => {
     document.body.classList.remove('flash-hit', 'flash-smash');
-    if (ws && ws.readyState === WebSocket.OPEN) racketLabelEl.textContent = window.playerBadge || '已联动';
+    if (isLinked()) racketLabelEl.textContent = window.playerBadge || '已联动';
   }, 160);
 
   if (audioCtx && (kind === 'hit' || kind === 'smash' || kind === 'bounce')) {
@@ -292,7 +292,185 @@ function triggerHaptic(kind) {
   }
 }
 
+const roomCode = new URLSearchParams(location.search).get('room');
+const peerId = 'p_' + Math.random().toString(36).slice(2, 7);
+let rtcPc = null;
+let rtcDc = null;
+let mqttCtrl = null;
+
+function isLinked() {
+  if (roomCode) {
+    return (rtcDc && rtcDc.readyState === 'open') || (mqttCtrl && mqttCtrl.isConnected());
+  }
+  return ws && ws.readyState === WebSocket.OPEN;
+}
+
+function sendCtrlJSON(obj, isImu = false) {
+  const txt = JSON.stringify(obj);
+  if (roomCode) {
+    if (rtcDc && rtcDc.readyState === 'open') {
+      try { rtcDc.send(txt); return; } catch (_) {}
+    }
+    if (mqttCtrl && mqttCtrl.isConnected()) {
+      if (!isImu || (performance.now() - (window._lastMqttImu || 0) >= 30)) {
+        if (isImu) window._lastMqttImu = performance.now();
+        obj.pid = peerId;
+        mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify(obj));
+      }
+    }
+    return;
+  }
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(txt);
+  }
+}
+
+function handleHostMessage(raw) {
+  try {
+    const msg = JSON.parse(raw);
+    if (msg.assigned_player) {
+      const pid = msg.assigned_player;
+      window.playerBadge = pid === 2 ? 'P2 Red' : 'P1 Blue';
+      racketLabelEl.textContent = window.playerBadge;
+      statusEl.textContent = `3/3 Linked (${window.playerBadge}) · Wii U Gyro Active`;
+      const wiiuHud = document.getElementById('wiiuHud');
+      if (wiiuHud) wiiuHud.style.display = 'block';
+      const blade = document.querySelector('.blade');
+      if (pid === 1 && blade) {
+        blade.style.background = 'radial-gradient(circle at 32% 30%, #38bdf8, #0284c7 60%, #0c4a6e)';
+      }
+    }
+    if (msg.hud) {
+      const h = msg.hud;
+      const sc = document.getElementById('wiiuScore');
+      const rl = document.getElementById('wiiuRally');
+      const fh = document.getElementById('wiiuFh');
+      const tf = document.getElementById('wiiuTimingFill');
+      if (sc) sc.textContent = `${String(h.p1).padStart(2,'0')} : ${String(h.p2).padStart(2,'0')}`;
+      if (rl) rl.textContent = `Rally ${h.rally}`;
+      if (fh) {
+        fh.textContent = h.fh ? 'FH' : 'BH';
+        fh.className = 'wiiu-pill' + (h.fh ? '' : ' bh');
+      }
+      if (tf) tf.style.width = h.incoming ? `${Math.round(h.ball * 100)}%` : '0%';
+    }
+    if (msg.haptic) triggerHaptic(msg.haptic);
+  } catch (_) {}
+}
+
+function makePhoneMqtt(onMessage) {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  let mws = null, pingT = null, buf = new Uint8Array(0), connected = false;
+  const subs = [];
+  const varInt = (n) => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 128; o.push(b); } while (n > 0); return o; };
+  const strB = (s) => { const b = enc.encode(s); return [(b.length >> 8) & 255, b.length & 255, ...b]; };
+  const sendRaw = (arr) => { if (mws && mws.readyState === 1) mws.send(new Uint8Array(arr)); };
+  const subscribe = (t) => {
+    if (!connected) { subs.push(t); return; }
+    const pl = [...strB(t), 0];
+    sendRaw([0x82, ...varInt(2 + pl.length), 0, 1, ...pl]);
+  };
+  const publish = (t, m) => {
+    if (!connected) return;
+    const tb = strB(t), pb = Array.from(enc.encode(m));
+    sendRaw([0x30, ...varInt(tb.length + pb.length), ...tb, ...pb]);
+  };
+  const connect = () => {
+    mws = new WebSocket('wss://broker.emqx.io:8084/mqtt', ['mqtt']);
+    mws.binaryType = 'arraybuffer';
+    mws.onopen = () => {
+      const vh = [0, 4, 77, 81, 84, 84, 4, 2, 0, 30], pl = strB('pp3d_ph_' + peerId);
+      sendRaw([0x10, ...varInt(vh.length + pl.length), ...vh, ...pl]);
+      pingT = setInterval(() => sendRaw([0xc0, 0]), 20000);
+    };
+    mws.onmessage = (ev) => {
+      const c = new Uint8Array(ev.data), m = new Uint8Array(buf.length + c.length);
+      m.set(buf); m.set(c, buf.length); buf = m;
+      while (buf.length >= 2) {
+        const type = buf[0] >> 4;
+        let mult = 1, val = 0, idx = 1, more = true;
+        while (more) { if (idx >= buf.length) return; const b = buf[idx++]; val += (b & 127) * mult; mult *= 128; more = (b & 128) !== 0; }
+        if (buf.length < idx + val) return;
+        const pkt = buf.slice(idx, idx + val);
+        const hdr = buf[0];
+        buf = buf.slice(idx + val);
+        if (type === 2) {
+          connected = true;
+          while (subs.length) subscribe(subs.shift());
+          onMessage('__connected__', '');
+        } else if (type === 3) {
+          const tl = (pkt[0] << 8) | pkt[1];
+          const pos = 2 + tl + ((hdr & 6) > 0 ? 2 : 0);
+          onMessage(dec.decode(pkt.slice(2, 2 + tl)), dec.decode(pkt.slice(pos)));
+        }
+      }
+    };
+    mws.onclose = () => { connected = false; if (pingT) clearInterval(pingT); };
+  };
+  return { connect, subscribe, publish, isConnected: () => connected };
+}
+
+async function connectRemoteRoom() {
+  statusEl.textContent = `2/3 正在加入网页房间 ${roomCode}...`;
+  statusEl.className = 'badge warn';
+  const markLinked = (modeLabel) => {
+    statusEl.textContent = `3/3 已联动网页端 (${modeLabel}) · 挥动手机控拍`;
+    statusEl.className = 'badge ok';
+    racketEl.classList.remove('disconnected');
+    racketLabelEl.textContent = modeLabel;
+    btnStart.style.display = 'none';
+    ctrlRow1.style.display = 'flex';
+    ctrlRow2.style.display = 'flex';
+    requestWakeLock();
+  };
+
+  mqttCtrl = makePhoneMqtt(async (topic, raw) => {
+    if (topic === '__connected__') {
+      markLinked('Cloud Relay');
+      mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'hello', pid: peerId }));
+      try {
+        rtcPc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.miwifi.com:3478' },
+            { urls: 'stun:stun.qq.com:3478' },
+            { urls: 'stun:stun.cloudflare.com:3478' },
+            { urls: 'stun:stun.l.google.com:19302' }
+          ]
+        });
+        rtcDc = rtcPc.createDataChannel('imu', { ordered: false, maxRetransmits: 0 });
+        rtcDc.onopen = () => markLinked('P2P 直连');
+        rtcDc.onmessage = (ev) => handleHostMessage(ev.data);
+        rtcPc.onicecandidate = (ev) => {
+          if (ev.candidate) {
+            mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'ice', pid: peerId, candidate: ev.candidate }));
+          }
+        };
+        const offer = await rtcPc.createOffer();
+        await rtcPc.setLocalDescription(offer);
+        mqttCtrl.publish(`pp3d/${roomCode}/c2h`, JSON.stringify({ type: 'offer', pid: peerId, sdp: rtcPc.localDescription }));
+      } catch (_) {}
+      return;
+    }
+    try {
+      const msg = JSON.parse(raw);
+      if (msg.type === 'answer' && msg.sdp && rtcPc) {
+        await rtcPc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+      } else if (msg.type === 'ice' && msg.candidate && rtcPc) {
+        await rtcPc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+      } else {
+        handleHostMessage(raw);
+      }
+    } catch (_) {}
+  });
+  mqttCtrl.subscribe(`pp3d/${roomCode}/h2c/${peerId}`);
+  mqttCtrl.connect();
+}
+
 function connectWS() {
+  if (roomCode) {
+    connectRemoteRoom();
+    return;
+  }
   statusEl.textContent = '2/3 正在连接 Mac WebSocket...';
   statusEl.className = 'badge warn';
   const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -318,51 +496,20 @@ function connectWS() {
     racketLabelEl.textContent = '已断开';
     btnStart.style.display = 'block';
   };
-  ws.onmessage = (ev) => {
-    try {
-      const msg = JSON.parse(ev.data);
-      if (msg.assigned_player) {
-        const pid = msg.assigned_player;
-        window.playerBadge = pid === 2 ? 'P2 Red' : 'P1 Blue';
-        racketLabelEl.textContent = window.playerBadge;
-        statusEl.textContent = `3/3 Linked (${window.playerBadge}) · Wii U Gyro Active`;
-        const wiiuHud = document.getElementById('wiiuHud');
-        if (wiiuHud) wiiuHud.style.display = 'block';
-        const blade = document.querySelector('.blade');
-        if (pid === 1 && blade) {
-          blade.style.background = 'radial-gradient(circle at 32% 30%, #38bdf8, #0284c7 60%, #0c4a6e)';
-        }
-      }
-      if (msg.hud) {
-        const h = msg.hud;
-        const sc = document.getElementById('wiiuScore');
-        const rl = document.getElementById('wiiuRally');
-        const fh = document.getElementById('wiiuFh');
-        const tf = document.getElementById('wiiuTimingFill');
-        if (sc) sc.textContent = `${String(h.p1).padStart(2,'0')} : ${String(h.p2).padStart(2,'0')}`;
-        if (rl) rl.textContent = `Rally ${h.rally}`;
-        if (fh) {
-          fh.textContent = h.fh ? 'FH' : 'BH';
-          fh.className = 'wiiu-pill' + (h.fh ? '' : ' bh');
-        }
-        if (tf) tf.style.width = h.incoming ? `${Math.round(h.ball * 100)}%` : '0%';
-      }
-      if (msg.haptic) triggerHaptic(msg.haptic);
-    } catch (_) {}
-  };
+  ws.onmessage = (ev) => handleHostMessage(ev.data);
 }
 
 function sendPacket(swingFlag = false) {
   const now = performance.now();
   if (!swingFlag && now - lastSend < 16) return;
   lastSend = now;
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({
+  if (isLinked()) {
+    sendCtrlJSON({
       q: latestQuat,
       a: latestAccel,
       g: latestGyro,
       swing: swingFlag
-    }));
+    }, true);
   }
 }
 
@@ -430,14 +577,14 @@ btnSwing.addEventListener('click', () => {
 });
 
 btnToggleFH.addEventListener('click', () => {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ toggle_fh: true }));
+  if (isLinked()) {
+    sendCtrlJSON({ toggle_fh: true });
     triggerHaptic('bounce');
   }
 });
 
 racketEl.addEventListener('click', () => {
-  if (ws && ws.readyState === WebSocket.OPEN) {
+  if (isLinked()) {
     latestAccel = [0, 0, -16];
     sendPacket(true);
     triggerHaptic('hit');
@@ -446,8 +593,8 @@ racketEl.addEventListener('click', () => {
 
 btnCalib.addEventListener('click', () => {
   zeroEuler = { ...lastEuler };
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ calibrate: true }));
+  if (isLinked()) {
+    sendCtrlJSON({ calibrate: true });
     triggerHaptic('bounce');
   }
 });
