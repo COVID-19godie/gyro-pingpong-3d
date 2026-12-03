@@ -292,7 +292,8 @@ function triggerHaptic(kind) {
   }
 }
 
-const roomCode = new URLSearchParams(location.search).get('room');
+const _qs = new URLSearchParams(location.search);
+const roomCode = _qs.get('room') || _qs.get('r');
 const peerId = 'p_' + Math.random().toString(36).slice(2, 7);
 let rtcPc = null;
 let rtcDc = null;

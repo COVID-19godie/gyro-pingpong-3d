@@ -2,12 +2,13 @@ extends RefCounted
 ## Pure-GDScript ISO/IEC 18004 QR Code generator (Byte mode, Error Correction L, Versions 1-4).
 ## Works identically on Windows, macOS, and Linux with zero external dependencies.
 
-# Version 1..4 capacities for EC Level L: [size, data_codewords, ec_codewords, align_pos]
+# Version 1..5 capacities for EC Level L: [size, data_codewords, ec_codewords, align_pos]
 const VERSIONS := {
 	1: [21, 19, 7, []],
 	2: [25, 34, 10, [18]],
 	3: [29, 55, 15, [22]],
 	4: [33, 80, 20, [26]],
+	5: [37, 108, 26, [30]],
 }
 
 static var _gf_exp: PackedInt32Array = PackedInt32Array()
@@ -86,7 +87,7 @@ static func generate_texture(text: String, module_px: int = 8) -> ImageTexture:
 
 static func _pick_version(byte_len: int) -> int:
 	# 4-bit mode + 8-bit count + payload + 4-bit terminator -> need 2 + byte_len bytes <= data_cw
-	for v in [1, 2, 3, 4]:
+	for v in [1, 2, 3, 4, 5]:
 		if byte_len + 2 <= int(VERSIONS[v][1]):
 			return v
 	return -1

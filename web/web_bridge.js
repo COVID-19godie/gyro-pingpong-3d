@@ -341,9 +341,9 @@
   function getControllerUrl(code) {
     const h = window.location.hostname;
     if (!h || h === "127.0.0.1" || h === "localhost" || window.location.protocol === "file:") {
-      return "https://covid-19godie.github.io/gyro-pingpong-3d/?room=" + encodeURIComponent(code);
+      return "https://covid-19godie.github.io/gyro-pingpong-3d/?r=" + encodeURIComponent(code);
     }
-    return new URL("./controller.html", window.location.href).href + "?room=" + encodeURIComponent(code);
+    return new URL("./c.html", window.location.href).href + "?r=" + encodeURIComponent(code);
   }
 
   window.PPWebBridge = {
