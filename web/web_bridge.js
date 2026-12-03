@@ -310,30 +310,38 @@
   function openWatchPairOverlay() {
     if (overlayEl) return;
     overlayEl = document.createElement("div");
-    overlayEl.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.75);display:flex;align-items:center;justify-content:center;z-index:9999;font-family:-apple-system,BlinkMacSystemFont,sans-serif;";
+    overlayEl.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;z-index:9999;font-family:-apple-system,BlinkMacSystemFont,sans-serif;";
     const card = document.createElement("div");
-    card.style.cssText = "background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:16px;padding:24px;max-width:380px;width:90%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.6);";
+    card.style.cssText = "background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:16px;padding:24px;max-width:420px;width:92%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.65);";
+
     const title = document.createElement("div");
-    title.textContent = "Apple Watch (Web Bluetooth)";
+    title.textContent = "Apple Watch 体感联动（仅支持 Mac 桌面版）";
     title.style.cssText = "font-size:18px;font-weight:700;margin-bottom:10px;color:#38bdf8;";
+
     const desc = document.createElement("div");
-    desc.textContent = navigator.bluetooth
-      ? "请在手表端打开 PingPongWatch 并切换到「Web BLE」模式，然后点击下方按钮配对。"
-      : "当前浏览器不支持 Web Bluetooth（请使用桌面版 Chrome / Edge，或使用「扫码连手机」）。";
-    desc.style.cssText = "font-size:13px;color:#cbd5e1;line-height:1.5;margin-bottom:16px;";
-    const statusEl = document.createElement("div");
-    statusEl.style.cssText = "font-size:12px;color:#34d399;min-height:18px;margin-bottom:14px;";
-    const pairBtn = document.createElement("button");
-    pairBtn.textContent = "配对 Apple Watch";
-    pairBtn.disabled = !navigator.bluetooth;
-    pairBtn.style.cssText = "width:100%;padding:12px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:8px;opacity:" + (navigator.bluetooth ? "1" : "0.45") + ";";
-    pairBtn.onclick = () => connectWatchBLE(statusEl);
+    desc.innerHTML = "网页端暂不支持直连 Apple Watch。<br>如需使用手表体感，请前往 <b>itch.io</b> 下载 <b>macOS 桌面版</b>（仅限 Mac 使用）：";
+    desc.style.cssText = "font-size:13px;color:#cbd5e1;line-height:1.6;margin-bottom:14px;";
+
+    const itchBtn = document.createElement("a");
+    itchBtn.href = "https://covid-19godie.itch.io/pingpong";
+    itchBtn.target = "_blank";
+    itchBtn.rel = "noopener noreferrer";
+    itchBtn.textContent = "前往 itch.io 下载 Mac 版";
+    itchBtn.style.cssText = "display:block;width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:#fa5c5c;color:#fff;font-size:15px;font-weight:700;text-decoration:none;margin-bottom:14px;";
+
+    const ipaBox = document.createElement("div");
+    ipaBox.style.cssText = "background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:14px;text-align:left;font-size:12px;color:#cbd5e1;line-height:1.6;";
+    ipaBox.innerHTML =
+      "<div style='font-weight:700;color:#fbbf24;margin-bottom:4px;'>手机 / 手表端 IPA（需自行解决自签名）：</div>" +
+      "<div style='margin-bottom:6px;'>请从 GitHub Releases 下载 <code>PingPong3D-Watch-iOS.ipa</code>，并使用 AltStore / SideStore / Sideloadly 等工具自签名安装到 iPhone 与 Apple Watch：</div>" +
+      "<a href='https://github.com/COVID-19godie/gyro-pingpong-3d/releases/tag/v1.1.0' target='_blank' rel='noopener noreferrer' style='color:#38bdf8;word-break:break-all;'>https://github.com/COVID-19godie/gyro-pingpong-3d/releases/tag/v1.1.0</a>";
+
     const closeBtn = document.createElement("button");
     closeBtn.textContent = "关闭";
     closeBtn.style.cssText = "width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:transparent;color:#94a3b8;font-size:14px;cursor:pointer;";
     closeBtn.onclick = closeWatchPairOverlay;
 
-    card.append(title, desc, statusEl, pairBtn, closeBtn);
+    card.append(title, desc, itchBtn, ipaBox, closeBtn);
     overlayEl.appendChild(card);
     document.body.appendChild(overlayEl);
   }
