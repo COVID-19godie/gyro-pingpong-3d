@@ -359,12 +359,20 @@
     title.textContent = "手机竖屏体感模式";
     title.style.cssText = "font-size:18px;font-weight:700;margin-bottom:10px;color:#38bdf8;";
 
+    const isBiliToy = (window.location.hostname || "").includes("bilibilitoy") || (document.referrer || "").includes("bilibili.com");
     const desc = document.createElement("div");
-    desc.innerHTML = "点击下方按钮授权手机陀螺仪。<br>握持手机像球拍一样挥动即可击球（若浏览器拦截陀螺仪，也可直接触屏滑动控拍）。";
+    desc.innerHTML = isBiliToy
+      ? "<b>提示：哔哩哔哩 Toy 暂不支持直接调用手机陀螺仪</b>（平台框架限制）。<br>在 B 站内请直接使用<b>单指触屏滑动 + 点击挥拍</b>游玩；如需体验陀螺仪，请用电脑开局并「扫码连手机」，或前往 itch.io。"
+      : "点击下方按钮授权手机陀螺仪。<br>握持手机像球拍一样挥动即可击球（若浏览器拦截陀螺仪，也可直接触屏滑动控拍）。";
     desc.style.cssText = "font-size:13px;color:#cbd5e1;line-height:1.6;margin-bottom:14px;";
 
     const statusEl = document.createElement("div");
     statusEl.style.cssText = "font-size:12px;color:#34d399;min-height:18px;margin-bottom:12px;";
+
+    const touchBtn = document.createElement("button");
+    touchBtn.textContent = isBiliToy ? "开始触屏滑动游玩" : "改用触屏滑动控拍";
+    touchBtn.style.cssText = "width:100%;padding:12px;border:" + (isBiliToy ? "none" : "1px solid #334155") + ";border-radius:12px;background:" + (isBiliToy ? "#0284c7" : "transparent") + ";color:" + (isBiliToy ? "#fff" : "#94a3b8") + ";font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px;";
+    touchBtn.onclick = closeWatchPairOverlay;
 
     const startBtn = document.createElement("button");
     startBtn.textContent = "授权陀螺仪并开始";
@@ -375,10 +383,8 @@
           const r = await DeviceOrientationEvent.requestPermission();
           if (r !== "granted") {
             statusEl.style.color = "#fbbf24";
-            statusEl.textContent = (window.self !== window.top)
-              ? "外层框架拦截了陀螺仪，请点下方「在新窗口打开」或改用触屏控拍。"
-              : "未授予陀螺仪权限，已切换为触屏滑动控拍。";
-            if (window.self === window.top) setTimeout(closeWatchPairOverlay, 1100);
+            statusEl.textContent = "未授予陀螺仪权限，已切换为触屏滑动控拍。";
+            setTimeout(closeWatchPairOverlay, 1100);
             return;
           }
         }
@@ -391,31 +397,13 @@
         setTimeout(closeWatchPairOverlay, 600);
       } catch (e) {
         statusEl.style.color = "#fbbf24";
-        statusEl.textContent = (window.self !== window.top)
-          ? "外层框架拦截了陀螺仪，请点下方「在新窗口打开」或改用触屏控拍。"
-          : "当前环境不支持陀螺仪，已启用触屏控拍。";
-        if (window.self === window.top) setTimeout(closeWatchPairOverlay, 1000);
+        statusEl.textContent = "当前环境不支持陀螺仪，已启用触屏控拍。";
+        setTimeout(closeWatchPairOverlay, 1000);
       }
     };
 
-    let popoutBtn = null;
-    if (window.self !== window.top) {
-      popoutBtn = document.createElement("button");
-      popoutBtn.textContent = "在新窗口打开（解锁陀螺仪）";
-      popoutBtn.style.cssText = "width:100%;padding:12px;border:none;border-radius:12px;background:#10b981;color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px;";
-      popoutBtn.onclick = () => {
-        const w = window.open(window.location.href, "_blank", "noopener");
-        if (!w) window.top.location.href = window.location.href;
-      };
-    }
-
-    const closeBtn = document.createElement("button");
-    closeBtn.textContent = "改用触屏滑动控拍";
-    closeBtn.style.cssText = "width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:transparent;color:#94a3b8;font-size:13px;cursor:pointer;";
-    closeBtn.onclick = closeWatchPairOverlay;
-
-    if (popoutBtn) card.append(title, desc, statusEl, popoutBtn, startBtn, closeBtn);
-    else card.append(title, desc, statusEl, startBtn, closeBtn);
+    if (isBiliToy) card.append(title, desc, statusEl, touchBtn);
+    else card.append(title, desc, statusEl, startBtn, touchBtn);
     overlayEl.appendChild(card);
     document.body.appendChild(overlayEl);
   }

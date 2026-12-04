@@ -580,8 +580,8 @@ func _apply_language() -> void:
 		_land_btn_watch.text = GameState.t("Play with Apple Watch (Mac Desktop App)", "Apple Watch 手表控制玩（Mac 桌面版）")
 	if _land_guide_lbl:
 		_land_guide_lbl.text = GameState.t(
-			"Controls Guide:\n- Phone Direct: Portrait view, tilt phone to aim & swing (or drag/tap).\n- Phone QR: Scan QR with phone browser, allow gyro, swing phone.\n- Mouse: Move to position paddle, left-click or Space to swing.\n- Mac Trackpad / Apple Watch: Available on Mac Desktop build (itch.io).",
-			"操作说明:\n- 手机直接玩: 竖屏适配，授权陀螺仪后晃动/挥动手机控拍（也支持单指拖动+点击挥拍）。\n- 手机扫码遥控: 电脑开局后手机扫码打开手柄页，授权陀螺仪即可体感挥拍。\n- 电脑鼠标玩: 移动鼠标控制拍面，左键或空格键挥拍击球。\n- 电脑触控板 / Apple Watch: 需在 itch.io 下载 Mac 桌面版使用原生手势与蓝牙直连。"
+			"Controls Guide:\n- Phone Direct: Portrait view, drag & tap to swing (Note: Bilibili Toy does not support mobile gyro; use PC + Phone QR or itch.io for gyro).\n- Phone QR: Scan QR with phone browser, allow gyro, swing phone.\n- Mouse: Move to position paddle, left-click or Space to swing.\n- Mac Trackpad / Apple Watch: Available on Mac Desktop build (itch.io).",
+			"操作说明:\n- 手机直接玩: 竖屏适配，单指拖动控拍+点击挥拍（注: 哔哩哔哩 Toy 暂不支持直接调用手机陀螺仪；如需陀螺仪体感请用电脑扫码遥控或前往 itch.io）。\n- 手机扫码遥控: 电脑开局后手机扫码打开手柄页，授权陀螺仪即可体感挥拍。\n- 电脑鼠标玩: 移动鼠标控制拍面，左键或空格键挥拍击球。\n- 电脑触控板 / Apple Watch: 需在 itch.io 下载 Mac 桌面版使用原生手势与蓝牙直连。"
 		)
 	if _back_land_btn:
 		_back_land_btn.text = GameState.t("Switch Control Device", "切换设备 / 返回欢迎页")
