@@ -1,5 +1,5 @@
 extends Node
-## Wii Sports-style Start/Lobby screen + ultra-minimal in-game HUD (bilingual EN/ZH).
+## 3D Tactile Card Start/Lobby screen + ultra-minimal in-game HUD (bilingual EN/ZH).
 
 signal start_match_requested()
 signal return_to_lobby_requested()
@@ -7,6 +7,7 @@ signal play_mode_selected(mode_id: String)
 
 var _landing_panel: PanelContainer
 var _land_lang_btn: Button
+var _land_badge_lbl: Label
 var _land_sub_lbl: Label
 var _land_mode_lbl: Label
 var _land_btn_mobile: Button
@@ -56,6 +57,9 @@ var _p_cfg_btn: Button
 var _p_lobby_btn: Button
 
 var _main: Node
+var _vp_size: Vector2 = Vector2(1280, 720)
+var _anim_t: float = 0.0
+var _panel_base_offsets: Dictionary = {}
 
 
 func setup(main_node: Node, hud: Node) -> void:
@@ -67,6 +71,35 @@ func setup(main_node: Node, hud: Node) -> void:
 	_apply_language()
 	_refresh_selection_ui()
 	set_in_landing(true)
+
+
+func is_in_menu() -> bool:
+	var in_land := _landing_panel != null and _landing_panel.visible
+	var in_lob := _lobby_panel != null and _lobby_panel.visible
+	return in_land or in_lob
+
+
+func _process(delta: float) -> void:
+	_anim_t += delta
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var mpos := vp.get_mouse_position()
+	var norm := Vector2.ZERO
+	if _vp_size.x > 10.0 and _vp_size.y > 10.0:
+		norm = Vector2(
+			clampf((mpos.x / _vp_size.x - 0.5) * 2.0, -1.0, 1.0),
+			clampf((mpos.y / _vp_size.y - 0.5) * 2.0, -1.0, 1.0)
+		)
+	var bob_y := sin(_anim_t * 1.5) * 3.5
+	var parallax := Vector2(-norm.x * 5.0, -norm.y * 4.0 + bob_y)
+	for panel in [_landing_panel, _lobby_panel]:
+		if panel != null and panel.visible and _panel_base_offsets.has(panel):
+			var base: Rect2 = _panel_base_offsets[panel]
+			panel.offset_left = base.position.x + parallax.x
+			panel.offset_right = base.size.x + parallax.x
+			panel.offset_top = base.position.y + parallax.y
+			panel.offset_bottom = base.size.y + parallax.y
 
 
 func set_in_landing(in_landing: bool) -> void:
@@ -150,19 +183,160 @@ func update_pvp_score(p1: int, p2: int) -> void:
 
 
 func update_responsive_layout(vp_size: Vector2) -> void:
+	_vp_size = vp_size
 	var is_portrait := vp_size.x < vp_size.y
-	var max_w := minf(640.0, maxf(290.0, vp_size.x - 24.0))
-	var max_h := minf(660.0 if is_portrait else 560.0, maxf(380.0, vp_size.y - 36.0))
+	var max_w := minf(680.0, maxf(300.0, vp_size.x - 24.0))
+	var max_h := minf(690.0 if is_portrait else 600.0, maxf(400.0, vp_size.y - 32.0))
 	for panel in [_landing_panel, _lobby_panel]:
 		if panel:
-			panel.offset_left = -max_w * 0.5
-			panel.offset_right = max_w * 0.5
-			panel.offset_top = -max_h * 0.5
-			panel.offset_bottom = max_h * 0.5
+			var rect := Rect2(-max_w * 0.5, -max_h * 0.5, max_w * 0.5, max_h * 0.5)
+			_panel_base_offsets[panel] = rect
+			panel.offset_left = rect.position.x
+			panel.offset_right = rect.size.x
+			panel.offset_top = rect.position.y
+			panel.offset_bottom = rect.size.y
 	if _pause_panel:
-		var pw := minf(340.0, maxf(260.0, vp_size.x - 32.0))
+		var pw := minf(360.0, maxf(260.0, vp_size.x - 32.0))
 		_pause_panel.offset_left = -pw * 0.5
 		_pause_panel.offset_right = pw * 0.5
+
+
+func _make_3d_subcard(parent: VBoxContainer, accent: Color) -> VBoxContainer:
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.99, 0.996, 1.0, 0.92)
+	sb.border_width_left = 4
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 4
+	sb.border_color = accent
+	sb.set_corner_radius_all(16)
+	sb.shadow_color = Color(0.06, 0.16, 0.34, 0.12)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	sb.content_margin_left = 14.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_right = 14.0
+	sb.content_margin_bottom = 12.0
+	card.add_theme_stylebox_override("panel", sb)
+	parent.add_child(card)
+
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 8)
+	card.add_child(inner)
+	return inner
+
+
+func _style_3d_cta(btn: Button, bg: Color, border: Color, text_color: Color = Color.WHITE) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = bg
+	normal.border_width_left = 2
+	normal.border_width_top = 2
+	normal.border_width_right = 2
+	normal.border_width_bottom = 6
+	normal.border_color = border
+	normal.set_corner_radius_all(16)
+	normal.shadow_color = Color(border.r * 0.4, border.g * 0.4, border.b * 0.4, 0.34)
+	normal.shadow_size = 10
+	normal.shadow_offset = Vector2(0, 5)
+	normal.content_margin_left = 16.0
+	normal.content_margin_top = 10.0
+	normal.content_margin_right = 16.0
+	normal.content_margin_bottom = 11.0
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = bg.lightened(0.08)
+	hover.border_width_bottom = 7
+	hover.shadow_size = 14
+	hover.shadow_offset = Vector2(0, 7)
+
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = bg.darkened(0.08)
+	pressed.border_width_top = 5
+	pressed.border_width_bottom = 2
+	pressed.shadow_size = 3
+	pressed.shadow_offset = Vector2(0, 1)
+	pressed.content_margin_top = 13.0
+	pressed.content_margin_bottom = 8.0
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_color_override("font_color", text_color)
+	btn.add_theme_color_override("font_hover_color", text_color)
+	btn.add_theme_color_override("font_pressed_color", text_color)
+
+
+func _wire_3d_button(btn: Button) -> void:
+	btn.resized.connect(func(): btn.pivot_offset = btn.size * 0.5)
+	btn.mouse_entered.connect(func():
+		btn.pivot_offset = btn.size * 0.5
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(1.025, 1.025), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	btn.mouse_exited.connect(func():
+		btn.pivot_offset = btn.size * 0.5
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	btn.button_down.connect(func():
+		btn.pivot_offset = btn.size * 0.5
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(0.975, 0.96), 0.05)
+	)
+	btn.button_up.connect(func():
+		btn.pivot_offset = btn.size * 0.5
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(1.02, 1.02) if btn.is_hovered() else Vector2.ONE, 0.08)
+	)
+
+
+func _build_3d_hero_header(vbox: VBoxContainer, lang_btn_out: Array, font_size: int) -> void:
+	var hdr := HBoxContainer.new()
+	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(hdr)
+
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(76, 0)
+	hdr.add_child(sp)
+
+	var title_box := Control.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.custom_minimum_size = Vector2(0, font_size + 14)
+	hdr.add_child(title_box)
+
+	var shadow_lbl := Label.new()
+	shadow_lbl.text = "GYRO PINGPONG 3D"
+	shadow_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shadow_lbl.offset_left = 0
+	shadow_lbl.offset_top = 4
+	shadow_lbl.offset_right = 0
+	shadow_lbl.offset_bottom = 4
+	shadow_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shadow_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	shadow_lbl.add_theme_font_size_override("font_size", font_size)
+	shadow_lbl.add_theme_color_override("font_color", Color(0.55, 0.74, 0.95, 0.7))
+	title_box.add_child(shadow_lbl)
+
+	var main_lbl := Label.new()
+	main_lbl.text = "GYRO PINGPONG 3D"
+	main_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	main_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	main_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	main_lbl.add_theme_font_size_override("font_size", font_size)
+	main_lbl.add_theme_color_override("font_color", Color(0.06, 0.34, 0.78))
+	title_box.add_child(main_lbl)
+
+	var lbtn := Button.new()
+	lbtn.custom_minimum_size = Vector2(76, 38)
+	_wire_3d_button(lbtn)
+	lbtn.pressed.connect(func():
+		GameState.sfx_requested.emit("ui_click")
+		var next_lang := GameState.Language.ZH if GameState.language == GameState.Language.EN else GameState.Language.EN
+		GameState.set_language(next_lang)
+	)
+	hdr.add_child(lbtn)
+	lang_btn_out.append(lbtn)
 
 
 func _build_landing_panel(hud: Node) -> void:
@@ -172,10 +346,10 @@ func _build_landing_panel(hud: Node) -> void:
 	_landing_panel.anchor_top = 0.5
 	_landing_panel.anchor_right = 0.5
 	_landing_panel.anchor_bottom = 0.5
-	_landing_panel.offset_left = -320.0
-	_landing_panel.offset_top = -280.0
-	_landing_panel.offset_right = 320.0
-	_landing_panel.offset_bottom = 280.0
+	_landing_panel.offset_left = -340.0
+	_landing_panel.offset_top = -300.0
+	_landing_panel.offset_right = 340.0
+	_landing_panel.offset_bottom = 300.0
 	hud.add_child(_landing_panel)
 	hud.move_child(_landing_panel, 0)
 
@@ -189,55 +363,66 @@ func _build_landing_panel(hud: Node) -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	scroll.add_child(vbox)
 
-	var hdr := HBoxContainer.new()
-	vbox.add_child(hdr)
-	var sp := Control.new()
-	sp.custom_minimum_size = Vector2(64, 0)
-	hdr.add_child(sp)
-	var t := Label.new()
-	t.text = "GYRO PINGPONG 3D"
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 26)
-	t.add_theme_color_override("font_color", Color(0.08, 0.36, 0.78))
-	hdr.add_child(t)
-	_land_lang_btn = Button.new()
-	_land_lang_btn.custom_minimum_size = Vector2(64, 0)
-	_land_lang_btn.pressed.connect(func():
-		GameState.sfx_requested.emit("ui_click")
-		var next_lang := GameState.Language.ZH if GameState.language == GameState.Language.EN else GameState.Language.EN
-		GameState.set_language(next_lang)
-	)
-	hdr.add_child(_land_lang_btn)
+	var lbtn_arr := []
+	_build_3d_hero_header(vbox, lbtn_arr, 28)
+	_land_lang_btn = lbtn_arr[0]
+
+	var badge_pill := PanelContainer.new()
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.10, 0.48, 0.92, 0.14)
+	bsb.border_width_left = 1
+	bsb.border_width_top = 1
+	bsb.border_width_right = 1
+	bsb.border_width_bottom = 2
+	bsb.border_color = Color(0.24, 0.62, 0.98, 0.45)
+	bsb.set_corner_radius_all(12)
+	bsb.content_margin_left = 12.0
+	bsb.content_margin_top = 4.0
+	bsb.content_margin_right = 12.0
+	bsb.content_margin_bottom = 5.0
+	badge_pill.add_theme_stylebox_override("panel", bsb)
+	badge_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vbox.add_child(badge_pill)
+
+	_land_badge_lbl = Label.new()
+	_land_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_land_badge_lbl.add_theme_font_size_override("font_size", 13)
+	_land_badge_lbl.add_theme_color_override("font_color", Color(0.08, 0.40, 0.80))
+	badge_pill.add_child(_land_badge_lbl)
 
 	_land_sub_lbl = Label.new()
 	_land_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_land_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_land_sub_lbl.add_theme_font_size_override("font_size", 14)
-	_land_sub_lbl.add_theme_color_override("font_color", Color(0.36, 0.45, 0.58))
+	_land_sub_lbl.add_theme_color_override("font_color", Color(0.32, 0.42, 0.56))
 	vbox.add_child(_land_sub_lbl)
 
+	var mode_card := _make_3d_subcard(vbox, Color(0.24, 0.62, 0.98, 0.85))
 	_land_mode_lbl = Label.new()
 	_land_mode_lbl.add_theme_font_size_override("font_size", 16)
-	vbox.add_child(_land_mode_lbl)
+	_land_mode_lbl.add_theme_color_override("font_color", Color(0.08, 0.28, 0.58))
+	mode_card.add_child(_land_mode_lbl)
 
-	_land_btn_mobile = _add_land_btn(vbox, "mobile_direct", Color(0.76, 0.94, 1.0))
-	_land_btn_phone_qr = _add_land_btn(vbox, "phone_qr", Color(0.84, 0.96, 0.86))
-	_land_btn_mouse = _add_land_btn(vbox, "mouse", Color.WHITE)
-	_land_btn_trackpad = _add_land_btn(vbox, "trackpad", Color.WHITE)
-	_land_btn_watch = _add_land_btn(vbox, "watch", Color.WHITE)
+	_land_btn_mobile = _add_land_btn(mode_card, "mobile_direct")
+	_style_3d_cta(_land_btn_mobile, Color(0.14, 0.60, 0.96), Color(0.06, 0.40, 0.76), Color.WHITE)
+	_land_btn_phone_qr = _add_land_btn(mode_card, "phone_qr")
+	_style_3d_cta(_land_btn_phone_qr, Color(0.12, 0.70, 0.56), Color(0.05, 0.48, 0.38), Color.WHITE)
+	_land_btn_mouse = _add_land_btn(mode_card, "mouse")
+	_land_btn_trackpad = _add_land_btn(mode_card, "trackpad")
+	_land_btn_watch = _add_land_btn(mode_card, "watch")
 
+	var guide_card := _make_3d_subcard(vbox, Color(0.68, 0.80, 0.94, 0.9))
 	_land_guide_lbl = Label.new()
 	_land_guide_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_land_guide_lbl.add_theme_font_size_override("font_size", 13)
-	_land_guide_lbl.add_theme_color_override("font_color", Color(0.24, 0.34, 0.48))
-	vbox.add_child(_land_guide_lbl)
+	_land_guide_lbl.add_theme_color_override("font_color", Color(0.22, 0.32, 0.46))
+	guide_card.add_child(_land_guide_lbl)
 
 
-func _add_land_btn(parent: VBoxContainer, mode_id: String, tint: Color) -> Button:
+func _add_land_btn(parent: VBoxContainer, mode_id: String) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 42)
-	b.modulate = tint
+	b.custom_minimum_size = Vector2(0, 44)
+	_wire_3d_button(b)
 	b.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		play_mode_selected.emit(mode_id)
@@ -253,10 +438,10 @@ func _build_lobby_panel(hud: Node) -> void:
 	_lobby_panel.anchor_top = 0.5
 	_lobby_panel.anchor_right = 0.5
 	_lobby_panel.anchor_bottom = 0.5
-	_lobby_panel.offset_left = -320.0
-	_lobby_panel.offset_top = -265.0
-	_lobby_panel.offset_right = 320.0
-	_lobby_panel.offset_bottom = 265.0
+	_lobby_panel.offset_left = -340.0
+	_lobby_panel.offset_top = -300.0
+	_lobby_panel.offset_right = 340.0
+	_lobby_panel.offset_bottom = 300.0
 	hud.add_child(_lobby_panel)
 	hud.move_child(_lobby_panel, 1)
 
@@ -270,44 +455,26 @@ func _build_lobby_panel(hud: Node) -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	scroll.add_child(vbox)
 
-	# Header + Language toggle
-	var hdr := HBoxContainer.new()
-	vbox.add_child(hdr)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(78, 0)
-	hdr.add_child(spacer)
-
-	var title := Label.new()
-	title.text = "GYRO PINGPONG 3D"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color(0.08, 0.36, 0.78))
-	hdr.add_child(title)
-
-	_lang_btn = Button.new()
-	_lang_btn.custom_minimum_size = Vector2(78, 0)
-	_lang_btn.pressed.connect(func():
-		GameState.sfx_requested.emit("ui_click")
-		var next_lang := GameState.Language.ZH if GameState.language == GameState.Language.EN else GameState.Language.EN
-		GameState.set_language(next_lang)
-	)
-	hdr.add_child(_lang_btn)
+	var lbtn_arr := []
+	_build_3d_hero_header(vbox, lbtn_arr, 30)
+	_lang_btn = lbtn_arr[0]
 
 	_sub_lbl = Label.new()
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub_lbl.add_theme_font_size_override("font_size", 15)
-	_sub_lbl.add_theme_color_override("font_color", Color(0.36, 0.45, 0.58))
+	_sub_lbl.add_theme_font_size_override("font_size", 14)
+	_sub_lbl.add_theme_color_override("font_color", Color(0.32, 0.42, 0.56))
 	vbox.add_child(_sub_lbl)
 
-	# Single-player
+	# Single-player 3D subcard
+	var sp_card := _make_3d_subcard(vbox, Color(0.20, 0.60, 0.98, 0.85))
 	_sp_lbl = Label.new()
-	_sp_lbl.add_theme_font_size_override("font_size", 17)
-	vbox.add_child(_sp_lbl)
+	_sp_lbl.add_theme_font_size_override("font_size", 16)
+	_sp_lbl.add_theme_color_override("font_color", Color(0.08, 0.28, 0.58))
+	sp_card.add_child(_sp_lbl)
 
 	var sp_row := HBoxContainer.new()
 	sp_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(sp_row)
+	sp_card.add_child(sp_row)
 	_add_mode_btn(sp_row, "sp_11", "11-Point Match (VS AI)", func():
 		_selected_lan = false
 		GameState.game_mode = GameState.GameMode.AI_MATCH_11
@@ -319,28 +486,31 @@ func _build_lobby_panel(hud: Node) -> void:
 
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(diff_row)
+	sp_card.add_child(diff_row)
 	_diff_lbl = Label.new()
-	_diff_lbl.custom_minimum_size = Vector2(96, 0)
+	_diff_lbl.custom_minimum_size = Vector2(90, 0)
 	diff_row.add_child(_diff_lbl)
 	_add_diff_btn(diff_row, GameState.Difficulty.EASY, "Easy")
 	_add_diff_btn(diff_row, GameState.Difficulty.NORMAL, "Normal")
 	_add_diff_btn(diff_row, GameState.Difficulty.HARD, "Hard")
 
-	# Two-player
+	# Two-player 3D subcard
+	var mp_card := _make_3d_subcard(vbox, Color(0.95, 0.42, 0.52, 0.85))
 	_mp_lbl = Label.new()
-	_mp_lbl.add_theme_font_size_override("font_size", 17)
-	vbox.add_child(_mp_lbl)
+	_mp_lbl.add_theme_font_size_override("font_size", 16)
+	_mp_lbl.add_theme_color_override("font_color", Color(0.62, 0.16, 0.28))
+	mp_card.add_child(_mp_lbl)
 
 	var mp_row := HBoxContainer.new()
 	mp_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(mp_row)
+	mp_card.add_child(mp_row)
 	_add_mode_btn(mp_row, "mp_split", "Split-Screen 2P", func():
 		_selected_lan = false
 		GameState.game_mode = GameState.GameMode.PVP_SPLIT
 	)
 	var lan_btn := Button.new()
 	lan_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(lan_btn)
 	lan_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_selected_lan = true
@@ -351,10 +521,11 @@ func _build_lobby_panel(hud: Node) -> void:
 	mp_row.add_child(lan_btn)
 	_mode_btns["mp_lan"] = lan_btn
 
-	# Arena
+	# Arena & Devices 3D subcard
+	var dev_card := _make_3d_subcard(vbox, Color(0.16, 0.72, 0.60, 0.85))
 	var arena_row := HBoxContainer.new()
 	arena_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(arena_row)
+	dev_card.add_child(arena_row)
 	_ar_lbl = Label.new()
 	_ar_lbl.custom_minimum_size = Vector2(68, 0)
 	arena_row.add_child(_ar_lbl)
@@ -362,14 +533,14 @@ func _build_lobby_panel(hud: Node) -> void:
 	_add_arena_btn(arena_row, GameState.ArenaTheme.NEON_ARENA, "Neon Arena")
 	_add_arena_btn(arena_row, GameState.ArenaTheme.ISLAND_TERRACE, "Island Deck")
 
-	# Device & Settings (2x2 Grid so Chinese labels never overflow horizontally)
 	var dev_row := GridContainer.new()
 	dev_row.columns = 2
 	dev_row.add_theme_constant_override("h_separation", 8)
 	dev_row.add_theme_constant_override("v_separation", 8)
-	vbox.add_child(dev_row)
+	dev_card.add_child(dev_row)
 	_qr_btn = Button.new()
 	_qr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(_qr_btn)
 	_qr_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_main.call("_on_qr_connect_pressed")
@@ -378,6 +549,7 @@ func _build_lobby_panel(hud: Node) -> void:
 
 	_watch_btn = Button.new()
 	_watch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(_watch_btn)
 	_watch_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_main.call("_on_watch_connect_pressed")
@@ -386,6 +558,7 @@ func _build_lobby_panel(hud: Node) -> void:
 
 	_cam_btn = Button.new()
 	_cam_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(_cam_btn)
 	_cam_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_main.call("_on_toggle_camera_fusion")
@@ -395,6 +568,7 @@ func _build_lobby_panel(hud: Node) -> void:
 
 	_cfg_btn = Button.new()
 	_cfg_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(_cfg_btn)
 	_cfg_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_main.call("_on_settings_pressed")
@@ -403,13 +577,15 @@ func _build_lobby_panel(hud: Node) -> void:
 
 	_phone_status_lbl = Label.new()
 	_phone_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_phone_status_lbl.add_theme_font_size_override("font_size", 15)
-	_phone_status_lbl.add_theme_color_override("font_color", Color(0.28, 0.42, 0.58))
+	_phone_status_lbl.add_theme_font_size_override("font_size", 14)
+	_phone_status_lbl.add_theme_color_override("font_color", Color(0.24, 0.38, 0.54))
 	vbox.add_child(_phone_status_lbl)
 
 	_start_btn = Button.new()
-	_start_btn.custom_minimum_size = Vector2(0, 50)
+	_start_btn.custom_minimum_size = Vector2(0, 52)
 	_start_btn.add_theme_font_size_override("font_size", 24)
+	_style_3d_cta(_start_btn, Color(0.10, 0.64, 0.96), Color(0.04, 0.40, 0.78), Color.WHITE)
+	_wire_3d_button(_start_btn)
 	_start_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_start")
 		set_in_lobby(false)
@@ -418,7 +594,8 @@ func _build_lobby_panel(hud: Node) -> void:
 	vbox.add_child(_start_btn)
 
 	_back_land_btn = Button.new()
-	_back_land_btn.custom_minimum_size = Vector2(0, 34)
+	_back_land_btn.custom_minimum_size = Vector2(0, 36)
+	_wire_3d_button(_back_land_btn)
 	_back_land_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		set_in_landing(true)
@@ -431,10 +608,11 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	_pause_btn.name = "WiiPauseBtn"
 	_pause_btn.anchor_left = 1.0
 	_pause_btn.anchor_right = 1.0
-	_pause_btn.offset_left = -104.0
+	_pause_btn.offset_left = -108.0
 	_pause_btn.offset_top = 14.0
 	_pause_btn.offset_right = -16.0
 	_pause_btn.offset_bottom = 54.0
+	_wire_3d_button(_pause_btn)
 	_pause_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		var show := not _pause_panel.visible
@@ -447,10 +625,10 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	_pvp_score_pill.name = "WiiPvPScorePill"
 	_pvp_score_pill.anchor_left = 0.5
 	_pvp_score_pill.anchor_right = 0.5
-	_pvp_score_pill.offset_left = -130.0
+	_pvp_score_pill.offset_left = -140.0
 	_pvp_score_pill.offset_top = 12.0
-	_pvp_score_pill.offset_right = 130.0
-	_pvp_score_pill.offset_bottom = 54.0
+	_pvp_score_pill.offset_right = 140.0
+	_pvp_score_pill.offset_bottom = 58.0
 	_pvp_score_pill.visible = false
 	hud.add_child(_pvp_score_pill)
 
@@ -466,10 +644,10 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	_pause_panel.anchor_top = 0.5
 	_pause_panel.anchor_right = 0.5
 	_pause_panel.anchor_bottom = 0.5
-	_pause_panel.offset_left = -160.0
-	_pause_panel.offset_top = -145.0
-	_pause_panel.offset_right = 160.0
-	_pause_panel.offset_bottom = 145.0
+	_pause_panel.offset_left = -170.0
+	_pause_panel.offset_top = -175.0
+	_pause_panel.offset_right = 170.0
+	_pause_panel.offset_bottom = 175.0
 	_pause_panel.visible = false
 	hud.add_child(_pause_panel)
 	hud.move_child(_pause_panel, 2)
@@ -481,9 +659,12 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	_pause_title = Label.new()
 	_pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pause_title.add_theme_font_size_override("font_size", 24)
+	_pause_title.add_theme_color_override("font_color", Color(0.06, 0.34, 0.78))
 	pv.add_child(_pause_title)
 
 	_resume_btn = Button.new()
+	_style_3d_cta(_resume_btn, Color(0.10, 0.64, 0.96), Color(0.04, 0.40, 0.78), Color.WHITE)
+	_wire_3d_button(_resume_btn)
 	_resume_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_pause_panel.visible = false
@@ -492,6 +673,7 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	pv.add_child(_resume_btn)
 
 	_p_qr_btn = Button.new()
+	_wire_3d_button(_p_qr_btn)
 	_p_qr_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_pause_panel.visible = false
@@ -500,6 +682,7 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	pv.add_child(_p_qr_btn)
 
 	_p_watch_btn = Button.new()
+	_wire_3d_button(_p_watch_btn)
 	_p_watch_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_pause_panel.visible = false
@@ -508,6 +691,7 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	pv.add_child(_p_watch_btn)
 
 	_p_cam_btn = Button.new()
+	_wire_3d_button(_p_cam_btn)
 	_p_cam_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_main.call("_on_toggle_camera_fusion")
@@ -516,6 +700,7 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	pv.add_child(_p_cam_btn)
 
 	_p_cfg_btn = Button.new()
+	_wire_3d_button(_p_cfg_btn)
 	_p_cfg_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		_pause_panel.visible = false
@@ -524,6 +709,7 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	pv.add_child(_p_cfg_btn)
 
 	_p_lobby_btn = Button.new()
+	_wire_3d_button(_p_lobby_btn)
 	_p_lobby_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		set_in_lobby(true)
@@ -538,9 +724,9 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	_mobile_hud_bar.anchor_right = 0.5
 	_mobile_hud_bar.anchor_top = 1.0
 	_mobile_hud_bar.anchor_bottom = 1.0
-	_mobile_hud_bar.offset_left = -165.0
-	_mobile_hud_bar.offset_right = 165.0
-	_mobile_hud_bar.offset_top = -72.0
+	_mobile_hud_bar.offset_left = -170.0
+	_mobile_hud_bar.offset_right = 170.0
+	_mobile_hud_bar.offset_top = -74.0
 	_mobile_hud_bar.offset_bottom = -16.0
 	_mobile_hud_bar.add_theme_constant_override("separation", 10)
 	_mobile_hud_bar.visible = false
@@ -548,6 +734,7 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 
 	_mob_calib_btn = Button.new()
 	_mob_calib_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(_mob_calib_btn)
 	_mob_calib_btn.pressed.connect(func():
 		_main.call("_on_mobile_calibrate_pressed")
 	)
@@ -555,6 +742,7 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 
 	_mob_fh_btn = Button.new()
 	_mob_fh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(_mob_fh_btn)
 	_mob_fh_btn.pressed.connect(func():
 		_main.call("_on_mobile_toggle_fh_pressed")
 	)
@@ -562,6 +750,8 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 
 	_mob_swing_btn = Button.new()
 	_mob_swing_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_3d_cta(_mob_swing_btn, Color(0.10, 0.64, 0.96), Color(0.04, 0.40, 0.78), Color.WHITE)
+	_wire_3d_button(_mob_swing_btn)
 	_mob_swing_btn.pressed.connect(func():
 		_main.call("_on_mobile_swing_pressed")
 	)
@@ -572,6 +762,8 @@ func _apply_language() -> void:
 	_lang_btn.text = "中文" if GameState.language == GameState.Language.EN else "EN"
 	if _land_lang_btn:
 		_land_lang_btn.text = _lang_btn.text
+	if _land_badge_lbl:
+		_land_badge_lbl.text = GameState.t("3D MOTION TABLE TENNIS", "3D 体感乒乓球 · 实时物理引擎")
 	if _land_sub_lbl:
 		_land_sub_lbl.text = GameState.t("Choose your device & control mode to start", "请选择你的设备与游玩方式（支持手机竖屏直接玩）")
 	if _land_mode_lbl:
@@ -646,6 +838,7 @@ func _add_mode_btn(parent: HBoxContainer, key: String, label: String, on_select:
 	var b := Button.new()
 	b.text = label
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(b)
 	b.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		on_select.call()
@@ -659,6 +852,7 @@ func _add_diff_btn(parent: HBoxContainer, diff: GameState.Difficulty, label: Str
 	var b := Button.new()
 	b.text = label
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(b)
 	b.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		GameState.difficulty = diff
@@ -672,6 +866,7 @@ func _add_arena_btn(parent: HBoxContainer, theme: GameState.ArenaTheme, label: S
 	var b := Button.new()
 	b.text = label
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_3d_button(b)
 	b.pressed.connect(func():
 		GameState.sfx_requested.emit("ui_click")
 		GameState.set_arena_theme(theme)
@@ -690,12 +885,12 @@ func _refresh_selection_ui() -> void:
 
 	for k in _mode_btns.keys():
 		var b: Button = _mode_btns[k]
-		b.modulate = Color(0.72, 0.90, 1.0) if k == active_mode_key else Color.WHITE
+		b.modulate = Color(0.68, 0.88, 1.0) if k == active_mode_key else Color.WHITE
 
 	for d in _diff_btns.keys():
 		var b: Button = _diff_btns[d]
-		b.modulate = Color(0.72, 0.90, 1.0) if d == GameState.difficulty else Color.WHITE
+		b.modulate = Color(0.68, 0.88, 1.0) if d == GameState.difficulty else Color.WHITE
 
 	for t in _arena_btns.keys():
 		var b: Button = _arena_btns[t]
-		b.modulate = Color(0.72, 0.90, 1.0) if t == GameState.arena_theme else Color.WHITE
+		b.modulate = Color(0.68, 0.88, 1.0) if t == GameState.arena_theme else Color.WHITE

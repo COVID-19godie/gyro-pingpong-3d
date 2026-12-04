@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://scripts/paddle_controller.gd" id="4_paddle"]
 [ext_resource type="Script" path="res://scripts/ai_opponent.gd" id="5_ai"]
 [ext_resource type="Script" path="res://scripts/companion_server.gd" id="6_comp"]
-[ext_resource type="FontFile" path="res://resources/STHeitiMedium.ttc" id="7_cfont"]
+[ext_resource type="FontFile" path="res://resources/WebCJK.ttf" id="7_cfont"]
 [ext_resource type="Script" path="res://scripts/lan_coop.gd" id="8_lan"]
 
 [sub_resource type="Environment" id="Environment_1"]

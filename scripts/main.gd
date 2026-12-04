@@ -74,6 +74,7 @@ var _watch_title_label: Label
 var _watch_posture_btn: Button
 var _watch_cam_btn: Button
 var _watch_close_btn: Button
+var _menu_orbit_t: float = 0.0
 
 
 func _ready() -> void:
@@ -202,8 +203,18 @@ func _process(delta: float) -> void:
 		if _hitstop_timer <= 0.0:
 			Engine.time_scale = 1.0
 
-	# Camera shake
-	if _shake_timer > 0.0:
+	# Camera shake or 3D menu orbit showcase
+	if _lobby != null and _lobby.has_method("is_in_menu") and _lobby.call("is_in_menu"):
+		_menu_orbit_t += delta * 0.24
+		var orbit_r := 2.65
+		var orbit_pos := Vector3(
+			sin(_menu_orbit_t) * orbit_r,
+			1.42 + 0.14 * sin(_menu_orbit_t * 1.7),
+			cos(_menu_orbit_t) * orbit_r
+		)
+		camera.position = camera.position.lerp(orbit_pos, clampf(3.0 * delta, 0.0, 1.0))
+		camera.look_at(Vector3(0.0, 0.78, 0.0), Vector3.UP)
+	elif _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
 		camera.position = _cam_base_pos + Vector3(
 			randf_range(-_shake_strength, _shake_strength),
