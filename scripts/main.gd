@@ -150,6 +150,9 @@ func _ready() -> void:
 	_lobby.name = "LobbyUI"
 	add_child(_lobby)
 	_lobby.setup(self, $HUD)
+	_lobby.play_mode_selected.connect(_on_play_mode_selected)
+	get_viewport().size_changed.connect(_on_viewport_resized)
+	_on_viewport_resized()
 	_lobby.start_match_requested.connect(func():
 		if GameState.game_mode != GameState.GameMode.PVP_SPLIT:
 			camera.position = Vector3(0.0, 1.48, 2.38)
@@ -346,6 +349,75 @@ func _on_switch_mode_pressed() -> void:
 func _on_switch_diff_pressed() -> void:
 	GameState.difficulty = ((GameState.difficulty + 1) % 3) as GameState.Difficulty
 	_update_mode_label()
+
+
+func _on_viewport_resized() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	var is_portrait := vp.x < vp.y
+	if camera != null:
+		camera.keep_aspect = Camera3D.KEEP_WIDTH if is_portrait else Camera3D.KEEP_HEIGHT
+		camera.fov = 66.0 if is_portrait else 58.0
+	if _lobby != null:
+		_lobby.update_responsive_layout(vp)
+	var pw := minf(440.0, maxf(280.0, vp.x - 28.0))
+	if qr_panel != null:
+		qr_panel.offset_left = -pw * 0.5
+		qr_panel.offset_right = pw * 0.5
+	if settings_panel != null:
+		var sw := minf(520.0, maxf(290.0, vp.x - 28.0))
+		settings_panel.offset_left = -sw * 0.5
+		settings_panel.offset_right = sw * 0.5
+
+
+func _on_play_mode_selected(mode_id: String) -> void:
+	match mode_id:
+		"mobile_direct":
+			_lobby.is_mobile_direct = true
+			_lobby.set_in_lobby(true)
+			if OS.has_feature("web"):
+				companion.open_web_local_gyro()
+		"mouse":
+			_lobby.is_mobile_direct = false
+			GameState.control_mode = GameState.ControlMode.DESKTOP_MOCK
+			_lobby.set_in_lobby(true)
+		"trackpad":
+			if OS.has_feature("web"):
+				companion.open_web_watch_pair()
+			else:
+				_lobby.is_mobile_direct = false
+				GameState.trackpad_enabled = true
+				GameState.control_mode = GameState.ControlMode.DESKTOP_MOCK
+				_lobby.set_in_lobby(true)
+		"phone_qr":
+			_lobby.is_mobile_direct = false
+			_lobby.set_in_lobby(true)
+			_on_qr_connect_pressed()
+		"watch":
+			if OS.has_feature("web"):
+				companion.open_web_watch_pair()
+			else:
+				_lobby.is_mobile_direct = false
+				_lobby.set_in_lobby(true)
+				_on_watch_connect_pressed()
+
+
+func _on_mobile_calibrate_pressed() -> void:
+	if sensor != null:
+		sensor.calibrate()
+		_show_feedback(GameState.t("Zeroed!", "球拍已回正!"), Color(0.4, 0.9, 1.0))
+
+
+func _on_mobile_toggle_fh_pressed() -> void:
+	GameState.manual_is_forehand = not GameState.manual_is_forehand
+	GameState.forehand_mode = GameState.ForehandMode.MANUAL_LOCK
+	_show_feedback(GameState.t("FH", "正手") if GameState.manual_is_forehand else GameState.t("BH", "反手"), Color(0.95, 0.85, 0.35))
+
+
+func _on_mobile_swing_pressed() -> void:
+	if sensor != null:
+		sensor._trigger_swing(1.08)
 
 
 func _on_qr_connect_pressed() -> void:

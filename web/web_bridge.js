@@ -348,6 +348,113 @@
     document.body.appendChild(overlayEl);
   }
 
+  function openLocalGyroOverlay() {
+    if (overlayEl) return;
+    overlayEl = document.createElement("div");
+    overlayEl.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;z-index:9999;font-family:-apple-system,BlinkMacSystemFont,sans-serif;";
+    const card = document.createElement("div");
+    card.style.cssText = "background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:16px;padding:24px;max-width:360px;width:90%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.65);";
+
+    const title = document.createElement("div");
+    title.textContent = "手机竖屏体感模式";
+    title.style.cssText = "font-size:18px;font-weight:700;margin-bottom:10px;color:#38bdf8;";
+
+    const desc = document.createElement("div");
+    desc.innerHTML = "点击下方按钮授权手机陀螺仪。<br>握持手机像球拍一样挥动即可击球（若浏览器拦截陀螺仪，也可直接触屏滑动控拍）。";
+    desc.style.cssText = "font-size:13px;color:#cbd5e1;line-height:1.6;margin-bottom:14px;";
+
+    const statusEl = document.createElement("div");
+    statusEl.style.cssText = "font-size:12px;color:#34d399;min-height:18px;margin-bottom:12px;";
+
+    const startBtn = document.createElement("button");
+    startBtn.textContent = "授权陀螺仪并开始";
+    startBtn.style.cssText = "width:100%;padding:13px;border:none;border-radius:12px;background:#0284c7;color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:8px;";
+    startBtn.onclick = async () => {
+      try {
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          const r = await DeviceOrientationEvent.requestPermission();
+          if (r !== "granted") {
+            statusEl.style.color = "#fbbf24";
+            statusEl.textContent = "未授予陀螺仪权限，已切换为触屏滑动控拍。";
+            setTimeout(closeWatchPairOverlay, 1100);
+            return;
+          }
+        }
+        if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+          await DeviceMotionEvent.requestPermission().catch(() => {});
+        }
+        startLocalGyroListeners();
+        statusEl.style.color = "#34d399";
+        statusEl.textContent = "手机陀螺仪已开启！";
+        setTimeout(closeWatchPairOverlay, 600);
+      } catch (e) {
+        statusEl.style.color = "#fbbf24";
+        statusEl.textContent = "当前环境不支持陀螺仪，已启用触屏控拍。";
+        setTimeout(closeWatchPairOverlay, 1000);
+      }
+    };
+
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "改用触屏滑动控拍";
+    closeBtn.style.cssText = "width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:transparent;color:#94a3b8;font-size:13px;cursor:pointer;";
+    closeBtn.onclick = closeWatchPairOverlay;
+
+    card.append(title, desc, statusEl, startBtn, closeBtn);
+    overlayEl.appendChild(card);
+    document.body.appendChild(overlayEl);
+  }
+
+  let localGyroActive = false;
+  let localQuat = [0, 0, 0, 1];
+  let localAccel = [0, 0, 0];
+  let localGyro = [0, 0, 0];
+  let localGrav = [0, 0, 9.81];
+  let localLastSend = 0;
+
+  function eulerToQuat(alphaDeg, betaDeg, gammaDeg) {
+    const d2r = Math.PI / 180;
+    const a = (alphaDeg || 0) * d2r;
+    const b = (betaDeg || 0) * d2r;
+    const g = (gammaDeg || 0) * d2r;
+    const c1 = Math.cos(b / 2), s1 = Math.sin(b / 2);
+    const c2 = Math.cos(a / 2), s2 = Math.sin(a / 2);
+    const c3 = Math.cos(-g / 2), s3 = Math.sin(-g / 2);
+    const qx = s1 * c2 * c3 + c1 * s2 * s3;
+    const qy = c1 * s2 * c3 - s1 * c2 * s3;
+    const qz = c1 * c2 * s3 - s1 * s2 * c3;
+    const qw = c1 * c2 * c3 + s1 * s2 * s3;
+    const k = Math.SQRT1_2;
+    return [qx * k - qw * k, qy * k + qz * k, qz * k - qy * k, qw * k + qx * k];
+  }
+
+  function startLocalGyroListeners() {
+    if (localGyroActive) return;
+    localGyroActive = true;
+    window.addEventListener("deviceorientation", (e) => {
+      if (e.alpha === null && e.beta === null && e.gamma === null) return;
+      localQuat = eulerToQuat(e.alpha, e.beta, e.gamma);
+      const now = performance.now();
+      if (now - localLastSend < 16) return;
+      localLastSend = now;
+      enqueuePacket({ q: localQuat, a: localAccel, g: localGyro, swing: false, net: "local" }, "local_mobile");
+    });
+    window.addEventListener("devicemotion", (e) => {
+      const a = e.acceleration;
+      const ag = e.accelerationIncludingGravity;
+      if (a && a.x !== null && a.y !== null && a.z !== null) {
+        localAccel = [a.x, a.y, a.z];
+      } else if (ag) {
+        const ax = ag.x || 0, ay = ag.y || 0, az = ag.z || 0;
+        localGrav[0] = 0.88 * localGrav[0] + 0.12 * ax;
+        localGrav[1] = 0.88 * localGrav[1] + 0.12 * ay;
+        localGrav[2] = 0.88 * localGrav[2] + 0.12 * az;
+        localAccel = [ax - localGrav[0], ay - localGrav[1], az - localGrav[2]];
+      }
+      const r = e.rotationRate || {};
+      localGyro = [(r.beta || 0) * Math.PI / 180, (r.alpha || 0) * Math.PI / 180, (r.gamma || 0) * Math.PI / 180];
+    });
+  }
+
   function getControllerUrl(code) {
     return "https://covid-19godie.github.io/gyro-pingpong-3d/?r=" + encodeURIComponent(code);
   }
@@ -359,6 +466,7 @@
     getStatus,
     sendToControllers,
     openWatchPairOverlay,
-    closeWatchPairOverlay
+    closeWatchPairOverlay,
+    openLocalGyroOverlay
   };
 })();

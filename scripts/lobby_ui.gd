@@ -3,8 +3,26 @@ extends Node
 
 signal start_match_requested()
 signal return_to_lobby_requested()
+signal play_mode_selected(mode_id: String)
+
+var _landing_panel: PanelContainer
+var _land_lang_btn: Button
+var _land_sub_lbl: Label
+var _land_mode_lbl: Label
+var _land_btn_mobile: Button
+var _land_btn_mouse: Button
+var _land_btn_trackpad: Button
+var _land_btn_phone_qr: Button
+var _land_btn_watch: Button
+var _land_guide_lbl: Label
 
 var _lobby_panel: PanelContainer
+var _back_land_btn: Button
+var _mobile_hud_bar: HBoxContainer
+var _mob_calib_btn: Button
+var _mob_fh_btn: Button
+var _mob_swing_btn: Button
+var is_mobile_direct: bool = false
 var _pause_btn: Button
 var _pause_panel: PanelContainer
 var _pvp_score_pill: PanelContainer
@@ -42,15 +60,38 @@ var _main: Node
 
 func setup(main_node: Node, hud: Node) -> void:
 	_main = main_node
+	_build_landing_panel(hud)
 	_build_lobby_panel(hud)
 	_build_ingame_minimal_hud(hud)
 	GameState.language_changed.connect(func(_l): _apply_language())
 	_apply_language()
 	_refresh_selection_ui()
-	set_in_lobby(true)
+	set_in_landing(true)
+
+
+func set_in_landing(in_landing: bool) -> void:
+	if _landing_panel:
+		_landing_panel.visible = in_landing
+	if _lobby_panel:
+		_lobby_panel.visible = false
+	if _pause_btn:
+		_pause_btn.visible = false
+	if _pause_panel:
+		_pause_panel.visible = false
+	if _pvp_score_pill:
+		_pvp_score_pill.visible = false
+	if _mobile_hud_bar:
+		_mobile_hud_bar.visible = false
+	for n_name in ["ModePill", "WiiTopBar", "WiiMenuDrawer", "BottomHint", "TopLeft", "TopRight"]:
+		var node := _main.get_node_or_null("HUD/" + n_name) as CanvasItem
+		if node:
+			node.visible = false
+	GameState.is_paused = true
 
 
 func set_in_lobby(in_lobby: bool) -> void:
+	if _landing_panel:
+		_landing_panel.visible = false
 	if _lobby_panel:
 		_lobby_panel.visible = in_lobby
 	if _pause_btn:
@@ -59,6 +100,8 @@ func set_in_lobby(in_lobby: bool) -> void:
 		_pause_panel.visible = false
 	if _pvp_score_pill:
 		_pvp_score_pill.visible = (not in_lobby) and (GameState.game_mode == GameState.GameMode.PVP_SPLIT)
+	if _mobile_hud_bar:
+		_mobile_hud_bar.visible = (not in_lobby) and is_mobile_direct
 
 	for n_name in ["ModePill", "WiiTopBar", "WiiMenuDrawer", "BottomHint", "TopLeft", "TopRight"]:
 		var node := _main.get_node_or_null("HUD/" + n_name) as CanvasItem
@@ -100,6 +143,103 @@ func update_pvp_score(p1: int, p2: int) -> void:
 		_pvp_score_label.text = "P1  %02d  :  %02d  P2" % [p1, p2]
 
 
+func update_responsive_layout(vp_size: Vector2) -> void:
+	var is_portrait := vp_size.x < vp_size.y
+	var max_w := minf(640.0, maxf(290.0, vp_size.x - 24.0))
+	var max_h := minf(660.0 if is_portrait else 560.0, maxf(380.0, vp_size.y - 36.0))
+	for panel in [_landing_panel, _lobby_panel]:
+		if panel:
+			panel.offset_left = -max_w * 0.5
+			panel.offset_right = max_w * 0.5
+			panel.offset_top = -max_h * 0.5
+			panel.offset_bottom = max_h * 0.5
+	if _pause_panel:
+		var pw := minf(340.0, maxf(260.0, vp_size.x - 32.0))
+		_pause_panel.offset_left = -pw * 0.5
+		_pause_panel.offset_right = pw * 0.5
+
+
+func _build_landing_panel(hud: Node) -> void:
+	_landing_panel = PanelContainer.new()
+	_landing_panel.name = "WiiLandingPanel"
+	_landing_panel.anchor_left = 0.5
+	_landing_panel.anchor_top = 0.5
+	_landing_panel.anchor_right = 0.5
+	_landing_panel.anchor_bottom = 0.5
+	_landing_panel.offset_left = -320.0
+	_landing_panel.offset_top = -280.0
+	_landing_panel.offset_right = 320.0
+	_landing_panel.offset_bottom = 280.0
+	hud.add_child(_landing_panel)
+	hud.move_child(_landing_panel, 0)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_landing_panel.add_child(scroll)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 10)
+	scroll.add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	vbox.add_child(hdr)
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(64, 0)
+	hdr.add_child(sp)
+	var t := Label.new()
+	t.text = "GYRO PINGPONG 3D"
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", 26)
+	t.add_theme_color_override("font_color", Color(0.08, 0.36, 0.78))
+	hdr.add_child(t)
+	_land_lang_btn = Button.new()
+	_land_lang_btn.custom_minimum_size = Vector2(64, 0)
+	_land_lang_btn.pressed.connect(func():
+		GameState.sfx_requested.emit("ui_click")
+		var next_lang := GameState.Language.ZH if GameState.language == GameState.Language.EN else GameState.Language.EN
+		GameState.set_language(next_lang)
+	)
+	hdr.add_child(_land_lang_btn)
+
+	_land_sub_lbl = Label.new()
+	_land_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_land_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_land_sub_lbl.add_theme_font_size_override("font_size", 14)
+	_land_sub_lbl.add_theme_color_override("font_color", Color(0.36, 0.45, 0.58))
+	vbox.add_child(_land_sub_lbl)
+
+	_land_mode_lbl = Label.new()
+	_land_mode_lbl.add_theme_font_size_override("font_size", 16)
+	vbox.add_child(_land_mode_lbl)
+
+	_land_btn_mobile = _add_land_btn(vbox, "mobile_direct", Color(0.76, 0.94, 1.0))
+	_land_btn_phone_qr = _add_land_btn(vbox, "phone_qr", Color(0.84, 0.96, 0.86))
+	_land_btn_mouse = _add_land_btn(vbox, "mouse", Color.WHITE)
+	_land_btn_trackpad = _add_land_btn(vbox, "trackpad", Color.WHITE)
+	_land_btn_watch = _add_land_btn(vbox, "watch", Color.WHITE)
+
+	_land_guide_lbl = Label.new()
+	_land_guide_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_land_guide_lbl.add_theme_font_size_override("font_size", 13)
+	_land_guide_lbl.add_theme_color_override("font_color", Color(0.24, 0.34, 0.48))
+	vbox.add_child(_land_guide_lbl)
+
+
+func _add_land_btn(parent: VBoxContainer, mode_id: String, tint: Color) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 42)
+	b.modulate = tint
+	b.pressed.connect(func():
+		GameState.sfx_requested.emit("ui_click")
+		play_mode_selected.emit(mode_id)
+	)
+	parent.add_child(b)
+	return b
+
+
 func _build_lobby_panel(hud: Node) -> void:
 	_lobby_panel = PanelContainer.new()
 	_lobby_panel.name = "WiiLobbyPanel"
@@ -114,9 +254,15 @@ func _build_lobby_panel(hud: Node) -> void:
 	hud.add_child(_lobby_panel)
 	hud.move_child(_lobby_panel, 1)
 
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lobby_panel.add_child(scroll)
+
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 11)
-	_lobby_panel.add_child(vbox)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 10)
+	scroll.add_child(vbox)
 
 	# Header + Language toggle
 	var hdr := HBoxContainer.new()
@@ -263,6 +409,14 @@ func _build_lobby_panel(hud: Node) -> void:
 	)
 	vbox.add_child(_start_btn)
 
+	_back_land_btn = Button.new()
+	_back_land_btn.custom_minimum_size = Vector2(0, 34)
+	_back_land_btn.pressed.connect(func():
+		GameState.sfx_requested.emit("ui_click")
+		set_in_landing(true)
+	)
+	vbox.add_child(_back_land_btn)
+
 
 func _build_ingame_minimal_hud(hud: Node) -> void:
 	_pause_btn = Button.new()
@@ -369,9 +523,74 @@ func _build_ingame_minimal_hud(hud: Node) -> void:
 	)
 	pv.add_child(_p_lobby_btn)
 
+	# Mobile Portrait Quick-Action Bar (bottom of screen)
+	_mobile_hud_bar = HBoxContainer.new()
+	_mobile_hud_bar.name = "MobileQuickBar"
+	_mobile_hud_bar.anchor_left = 0.5
+	_mobile_hud_bar.anchor_right = 0.5
+	_mobile_hud_bar.anchor_top = 1.0
+	_mobile_hud_bar.anchor_bottom = 1.0
+	_mobile_hud_bar.offset_left = -165.0
+	_mobile_hud_bar.offset_right = 165.0
+	_mobile_hud_bar.offset_top = -72.0
+	_mobile_hud_bar.offset_bottom = -16.0
+	_mobile_hud_bar.add_theme_constant_override("separation", 10)
+	_mobile_hud_bar.visible = false
+	hud.add_child(_mobile_hud_bar)
+
+	_mob_calib_btn = Button.new()
+	_mob_calib_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mob_calib_btn.pressed.connect(func():
+		_main.call("_on_mobile_calibrate_pressed")
+	)
+	_mobile_hud_bar.add_child(_mob_calib_btn)
+
+	_mob_fh_btn = Button.new()
+	_mob_fh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mob_fh_btn.pressed.connect(func():
+		_main.call("_on_mobile_toggle_fh_pressed")
+	)
+	_mobile_hud_bar.add_child(_mob_fh_btn)
+
+	_mob_swing_btn = Button.new()
+	_mob_swing_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mob_swing_btn.pressed.connect(func():
+		_main.call("_on_mobile_swing_pressed")
+	)
+	_mobile_hud_bar.add_child(_mob_swing_btn)
+
 
 func _apply_language() -> void:
 	_lang_btn.text = "中文" if GameState.language == GameState.Language.EN else "EN"
+	if _land_lang_btn:
+		_land_lang_btn.text = _lang_btn.text
+	if _land_sub_lbl:
+		_land_sub_lbl.text = GameState.t("Choose your device & control mode to start", "请选择你的设备与游玩方式（支持手机竖屏直接玩）")
+	if _land_mode_lbl:
+		_land_mode_lbl.text = GameState.t("Play Mode:", "选择游玩方式:")
+	if _land_btn_mobile:
+		_land_btn_mobile.text = GameState.t("Play on Phone Directly (Portrait + Gyro / Touch)", "手机直接玩（竖屏优化 + 陀螺仪 / 触屏）")
+	if _land_btn_phone_qr:
+		_land_btn_phone_qr.text = GameState.t("Phone QR Controller (PC Screen + Phone Racket)", "手机扫码遥控电脑玩（电脑大屏 + 手机当球拍）")
+	if _land_btn_mouse:
+		_land_btn_mouse.text = GameState.t("Play with PC Mouse", "电脑鼠标玩（移动瞄准 / 点击或空格挥拍）")
+	if _land_btn_trackpad:
+		_land_btn_trackpad.text = GameState.t("Play with Mac Trackpad (Mac Desktop App)", "电脑触控板玩（Mac 桌面版双指手势）")
+	if _land_btn_watch:
+		_land_btn_watch.text = GameState.t("Play with Apple Watch (Mac Desktop App)", "Apple Watch 手表控制玩（Mac 桌面版）")
+	if _land_guide_lbl:
+		_land_guide_lbl.text = GameState.t(
+			"Controls Guide:\n- Phone Direct: Portrait view, tilt phone to aim & swing (or drag/tap).\n- Phone QR: Scan QR with phone browser, allow gyro, swing phone.\n- Mouse: Move to position paddle, left-click or Space to swing.\n- Mac Trackpad / Apple Watch: Available on Mac Desktop build (itch.io).",
+			"操作说明:\n- 手机直接玩: 竖屏适配，授权陀螺仪后晃动/挥动手机控拍（也支持单指拖动+点击挥拍）。\n- 手机扫码遥控: 电脑开局后手机扫码打开手柄页，授权陀螺仪即可体感挥拍。\n- 电脑鼠标玩: 移动鼠标控制拍面，左键或空格键挥拍击球。\n- 电脑触控板 / Apple Watch: 需在 itch.io 下载 Mac 桌面版使用原生手势与蓝牙直连。"
+		)
+	if _back_land_btn:
+		_back_land_btn.text = GameState.t("Switch Control Device", "切换设备 / 返回欢迎页")
+	if _mob_calib_btn:
+		_mob_calib_btn.text = GameState.t("Zero", "回正")
+	if _mob_fh_btn:
+		_mob_fh_btn.text = GameState.t("FH/BH", "正反手")
+	if _mob_swing_btn:
+		_mob_swing_btn.text = GameState.t("SWING", "挥拍")
 	_sub_lbl.text = GameState.t("Choose mode, arena & devices before starting", "选择模式与球馆，调好设备后开始比赛")
 	_sp_lbl.text = GameState.t("Single Player", "单人游戏")
 	_diff_lbl.text = GameState.t("AI Level:", "AI 难度:")

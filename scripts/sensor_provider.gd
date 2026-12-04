@@ -356,7 +356,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			_trigger_swing(power)
 		return
 
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventScreenTouch and event.pressed:
+		if _swing_cooldown_timer <= 0.0:
+			_trigger_swing(1.02)
+	elif event is InputEventScreenDrag:
+		var vp := get_viewport()
+		if vp != null:
+			var vp_size := vp.get_visible_rect().size
+			if vp_size.x > 0.0 and vp_size.y > 0.0:
+				var nx := clampf((event.position.x / vp_size.x) * 2.0 - 1.0, -1.0, 1.0)
+				var ny := clampf((event.position.y / vp_size.y) * 2.0 - 1.0, -1.0, 1.0)
+				_mock_yaw = -nx * deg_to_rad(52.0)
+				_mock_pitch = -ny * deg_to_rad(38.0)
+				_mock_roll = -nx * deg_to_rad(25.0)
+				_q_curr_raw = Quaternion.from_euler(Vector3(_mock_pitch, _mock_yaw, _mock_roll))
+		if event.relative.length() >= 18.0 and _swing_cooldown_timer <= 0.0:
+			_trigger_swing(clampf(0.8 + event.relative.length() * 0.015, 0.8, 1.35))
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _swing_cooldown_timer <= 0.0:
 			_trigger_swing(1.0)
 	elif event is InputEventKey and event.pressed and not event.echo:
