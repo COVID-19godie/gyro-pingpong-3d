@@ -86,6 +86,9 @@ func set_in_landing(in_landing: bool) -> void:
 		var node := _main.get_node_or_null("HUD/" + n_name) as CanvasItem
 		if node:
 			node.visible = false
+	var sb := _main.get_node_or_null("Scoreboard3D") as Node3D
+	if sb:
+		sb.visible = not in_landing
 	GameState.is_paused = true
 
 
@@ -102,6 +105,9 @@ func set_in_lobby(in_lobby: bool) -> void:
 		_pvp_score_pill.visible = (not in_lobby) and (GameState.game_mode == GameState.GameMode.PVP_SPLIT)
 	if _mobile_hud_bar:
 		_mobile_hud_bar.visible = (not in_lobby) and is_mobile_direct
+	var sb := _main.get_node_or_null("Scoreboard3D") as Node3D
+	if sb:
+		sb.visible = not in_lobby
 
 	for n_name in ["ModePill", "WiiTopBar", "WiiMenuDrawer", "BottomHint", "TopLeft", "TopRight"]:
 		var node := _main.get_node_or_null("HUD/" + n_name) as CanvasItem
@@ -356,9 +362,11 @@ func _build_lobby_panel(hud: Node) -> void:
 	_add_arena_btn(arena_row, GameState.ArenaTheme.NEON_ARENA, "Neon Arena")
 	_add_arena_btn(arena_row, GameState.ArenaTheme.ISLAND_TERRACE, "Island Deck")
 
-	# Device & Settings
-	var dev_row := HBoxContainer.new()
-	dev_row.add_theme_constant_override("separation", 8)
+	# Device & Settings (2x2 Grid so Chinese labels never overflow horizontally)
+	var dev_row := GridContainer.new()
+	dev_row.columns = 2
+	dev_row.add_theme_constant_override("h_separation", 8)
+	dev_row.add_theme_constant_override("v_separation", 8)
 	vbox.add_child(dev_row)
 	_qr_btn = Button.new()
 	_qr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL

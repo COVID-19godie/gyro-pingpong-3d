@@ -117,13 +117,13 @@
 </head>
 <body>
   <div style="width:100%;">
-    <div id="status" class="badge">1/3 Ready · Tap below to enable Gyro</div>
+    <div id="status" class="badge">1/3 就绪 · 点击下方开启陀螺仪</div>
     <div id="envWarn" class="hint-box"></div>
     <div id="wiiuHud" class="wiiu-hud">
       <div class="wiiu-row">
         <span class="wiiu-score" id="wiiuScore">00 : 00</span>
-        <span id="wiiuRally" style="font-size:13px;color:#94a3b8;">Rally 0</span>
-        <span id="wiiuFh" class="wiiu-pill">FH</span>
+        <span id="wiiuRally" style="font-size:13px;color:#94a3b8;">连击 0</span>
+        <span id="wiiuFh" class="wiiu-pill">正手</span>
       </div>
       <div class="wiiu-timing"><div id="wiiuTimingFill" class="wiiu-timing-fill"></div></div>
     </div>
@@ -132,29 +132,29 @@
   <div class="stage">
     <div id="racket" class="racket disconnected">
       <div class="blade">
-        <div class="blade-ring" id="racketLabel">Standby</div>
+        <div class="blade-ring" id="racketLabel">待机</div>
       </div>
       <div class="handle"></div>
     </div>
     <div class="power-wrap"><div id="powerBar" class="power-bar"></div></div>
-    <div class="telemetry" id="telemetry">Tap below to enable Gyroscope & connect to Mac</div>
+    <div class="telemetry" id="telemetry">点击下方开启陀螺仪并连接主机</div>
   </div>
 
   <div class="actions">
-    <button id="btnStart" class="btn btn-primary">Enable Gyro & Spawn Paddle</button>
+    <button id="btnStart" class="btn btn-primary">开启陀螺仪并生成球拍</button>
     <div class="row" id="ctrlRow1" style="display:none;">
-      <button id="btnCalib" class="btn btn-secondary">Calibrate</button>
-      <button id="btnToggleFH" class="btn btn-secondary">FH / BH</button>
+      <button id="btnCalib" class="btn btn-secondary">校准回正</button>
+      <button id="btnToggleFH" class="btn btn-secondary">切换正反手</button>
     </div>
     <div class="row" id="ctrlRow2" style="display:none;">
-      <button id="btnSwing" class="btn btn-secondary">Tap Swing</button>
-      <button id="btnBlackLock" class="btn btn-dark">Black Screen Lock</button>
+      <button id="btnSwing" class="btn btn-secondary">点击挥拍</button>
+      <button id="btnBlackLock" class="btn btn-dark">黑屏防误触锁定</button>
     </div>
   </div>
 
   <div id="blackLockOverlay">
-    <div>Black Screen Lock Active (Sensors Running)</div>
-    <div style="margin-top:12px; font-size:12px; color:#1e293b;">Hold screen for 0.8s to unlock</div>
+    <div>黑屏省电防误触已开启（传感器运行中）</div>
+    <div style="margin-top:12px; font-size:12px; color:#475569;">长按屏幕 0.8 秒解锁</div>
   </div>
 
 <script>

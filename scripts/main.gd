@@ -58,6 +58,11 @@ var _hitstop_timer: float = 0.0
 var _serve_delay_timer: float = 0.0
 var _feedback_timer: float = 0.0
 var _feedback_tween: Tween
+var _lobby_hidden_for_settings: bool = false
+var _web_hw_title: Label
+var _web_hw_desc: Label
+var _itch_btn: Button
+var _settings_vbox: VBoxContainer
 var _menu_drawer: PanelContainer
 var _arena_btn: Button
 var _lobby: Node
@@ -265,7 +270,7 @@ func _update_scoreboard() -> void:
 		led_rally_label.text = GameState.t("P1 vs P2  |  RALLY %d" % GameState.rally_count, "P1 vs P2 双人对战  |  连击 %d" % GameState.rally_count)
 	else:
 		led_score_label.text = "%02d  :  %02d" % [GameState.player_score, GameState.ai_score]
-		led_rally_label.text = GameState.t("YOU vs AI  |  RALLY %d" % GameState.rally_count, "YOU vs AI  |  连击 %d" % GameState.rally_count)
+		led_rally_label.text = GameState.t("YOU vs AI  |  RALLY %d" % GameState.rally_count, "玩家 vs AI  |  连击 %d" % GameState.rally_count)
 
 
 func _update_mode_label() -> void:
@@ -366,9 +371,12 @@ func _on_viewport_resized() -> void:
 		qr_panel.offset_left = -pw * 0.5
 		qr_panel.offset_right = pw * 0.5
 	if settings_panel != null:
-		var sw := minf(520.0, maxf(290.0, vp.x - 28.0))
+		var sw := minf(560.0, maxf(290.0, vp.x - 28.0))
+		var sh := minf(660.0, maxf(320.0, vp.y - 40.0))
 		settings_panel.offset_left = -sw * 0.5
 		settings_panel.offset_right = sw * 0.5
+		settings_panel.offset_top = -sh * 0.5
+		settings_panel.offset_bottom = sh * 0.5
 
 
 func _on_play_mode_selected(mode_id: String) -> void:
@@ -628,32 +636,38 @@ func _init_settings_ui() -> void:
 
 	# Dedicated Mac Trackpad 2D gesture settings section (on Web, guide to itch.io Mac release)
 	var vbox := settings_panel.get_node("VBox") as VBoxContainer
+	_settings_vbox = vbox
+	vbox.add_theme_constant_override("separation", 8)
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	settings_panel.add_child(scroll)
+	vbox.reparent(scroll)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var close_btn := vbox.get_node_or_null("CloseBtn")
 	if OS.has_feature("web"):
-		var web_hw_title := Label.new()
-		web_hw_title.text = GameState.t("Mac Hardware Features (Desktop Only)", "硬件功能（仅限 Mac 桌面版）")
-		web_hw_title.add_theme_font_size_override("font_size", 18)
-		web_hw_title.add_theme_color_override("font_color", Color(0.08, 0.36, 0.78))
-		vbox.add_child(web_hw_title)
+		_web_hw_title = Label.new()
+		_web_hw_title.add_theme_font_size_override("font_size", 18)
+		_web_hw_title.add_theme_color_override("font_color", Color(0.08, 0.36, 0.78))
+		vbox.add_child(_web_hw_title)
 
-		var web_hw_desc := Label.new()
-		web_hw_desc.text = GameState.t(
-			"Web supports Mouse & Phone QR.\nFor Mac Trackpad, Camera & Apple Watch, download on itch.io.",
-			"网页端支持鼠标与「扫码连手机」。\nMac 原生触控板手势、摄像头追踪与 Apple Watch 请前往 itch.io 下载 Mac 版。"
-		)
-		web_hw_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vbox.add_child(web_hw_desc)
+		_web_hw_desc = Label.new()
+		_web_hw_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vbox.add_child(_web_hw_desc)
 
-		var itch_btn := Button.new()
-		itch_btn.text = GameState.t("Get Mac Version on itch.io", "前往 itch.io 下载 Mac 版 / 查看 IPA")
-		itch_btn.pressed.connect(func():
+		_itch_btn = Button.new()
+		_itch_btn.pressed.connect(func():
 			GameState.sfx_requested.emit("ui_click")
-			settings_panel.visible = false
+			_on_settings_close_pressed()
 			companion.open_web_watch_pair()
 		)
-		vbox.add_child(itch_btn)
+		vbox.add_child(_itch_btn)
 		if close_btn != null:
 			vbox.move_child(close_btn, vbox.get_child_count() - 1)
+		_apply_language()
 		return
 	settings_panel.offset_top = -340.0
 	settings_panel.offset_bottom = 340.0
@@ -736,10 +750,22 @@ func _refresh_settings_labels() -> void:
 
 func _on_settings_pressed() -> void:
 	settings_panel.visible = not settings_panel.visible
-	if settings_panel.visible:
-		settings_panel.move_to_front()
 	var lobby_panel := _lobby.get("_lobby_panel") as Control if _lobby != null else null
-	var in_lobby: bool = lobby_panel != null and lobby_panel.visible
+	var sb := get_node_or_null("Scoreboard3D") as Node3D
+	if settings_panel.visible:
+		if lobby_panel != null and lobby_panel.visible:
+			lobby_panel.visible = false
+			_lobby_hidden_for_settings = true
+		if sb:
+			sb.visible = false
+		settings_panel.move_to_front()
+	else:
+		if _lobby_hidden_for_settings and lobby_panel != null:
+			lobby_panel.visible = true
+			_lobby_hidden_for_settings = false
+		if sb:
+			sb.visible = (lobby_panel == null or not lobby_panel.visible)
+	var in_lobby: bool = (lobby_panel != null and lobby_panel.visible) or _lobby_hidden_for_settings
 	GameState.is_paused = settings_panel.visible or in_lobby
 
 
@@ -747,9 +773,15 @@ func _on_settings_close_pressed() -> void:
 	GameState.save_settings()
 	settings_panel.visible = false
 	var lobby_panel := _lobby.get("_lobby_panel") as Control if _lobby != null else null
+	if _lobby_hidden_for_settings and lobby_panel != null:
+		lobby_panel.visible = true
+		_lobby_hidden_for_settings = false
+	var sb := get_node_or_null("Scoreboard3D") as Node3D
+	if sb:
+		sb.visible = (lobby_panel == null or not lobby_panel.visible)
 	var in_lobby: bool = lobby_panel != null and lobby_panel.visible
 	GameState.is_paused = in_lobby
-	_show_feedback("控制设置已保存!", Color(0.35, 0.9, 1.0))
+	_show_feedback(GameState.t("Settings Saved!", "控制设置已保存!"), Color(0.35, 0.9, 1.0))
 
 
 func _on_wii_preset_pressed() -> void:
@@ -897,16 +929,39 @@ func _apply_language() -> void:
 	_refresh_settings_labels()
 	_update_scoreboard()
 	_update_watch_panel_lang()
-	var s_title := settings_panel.get_node_or_null("VBox/Title") as Label
+	var vb := _settings_vbox if _settings_vbox != null else settings_panel.get_node_or_null("VBox") as VBoxContainer
+	var s_title := vb.get_node_or_null("Title") as Label if vb != null else null
 	if s_title:
 		s_title.text = GameState.t("Controls & Trackpad Settings", "控制与触控板设置")
-	var wii_btn := settings_panel.get_node_or_null("VBox/PresetRow/WiiPresetBtn") as Button
+	var fh_lbl := vb.get_node_or_null("FHRow/Label") as Label if vb != null else null
+	if fh_lbl:
+		fh_lbl.text = GameState.t("FH / BH Mode", "正反手切换")
+	if fh_option and fh_option.item_count >= 3:
+		fh_option.set_item_text(0, GameState.t("Auto by Ball Side", "自动按球位切换"))
+		fh_option.set_item_text(1, GameState.t("Wrist Roll", "手腕翻滚(Roll)切换"))
+		fh_option.set_item_text(2, GameState.t("Manual Lock", "手动切换/锁死"))
+	var hand_lbl := vb.get_node_or_null("HandRow/Label") as Label if vb != null else null
+	if hand_lbl:
+		hand_lbl.text = GameState.t("Handedness", "持拍手")
+	if hand_option and hand_option.item_count >= 2:
+		hand_option.set_item_text(0, GameState.t("Right Hand", "右手持拍"))
+		hand_option.set_item_text(1, GameState.t("Left Hand", "左手持拍"))
+	if _web_hw_title:
+		_web_hw_title.text = GameState.t("Mac Hardware Features (Desktop Only)", "硬件功能（仅限 Mac 桌面版）")
+	if _web_hw_desc:
+		_web_hw_desc.text = GameState.t(
+			"Web supports Mouse & Phone QR.\nFor Mac Trackpad, Camera & Apple Watch, download on itch.io.",
+			"网页端支持鼠标与「扫码连手机」。\nMac 原生触控板手势、摄像头追踪与 Apple Watch 请前往 itch.io 下载 Mac 版。"
+		)
+	if _itch_btn:
+		_itch_btn.text = GameState.t("Get Mac Version on itch.io", "前往 itch.io 下载 Mac 版 / 查看 IPA")
+	var wii_btn := vb.get_node_or_null("PresetRow/WiiPresetBtn") as Button if vb != null else null
 	if wii_btn:
 		wii_btn.text = GameState.t("Wii Casual Preset", "Wii 休闲预设")
-	var free_btn := settings_panel.get_node_or_null("VBox/PresetRow/FreePresetBtn") as Button
+	var free_btn := vb.get_node_or_null("PresetRow/FreePresetBtn") as Button if vb != null else null
 	if free_btn:
 		free_btn.text = GameState.t("Wii U Auto-Gyro", "Wii U 自动陀螺仪")
-	var close_btn := settings_panel.get_node_or_null("VBox/CloseBtn") as Button
+	var close_btn := vb.get_node_or_null("CloseBtn") as Button if vb != null else null
 	if close_btn:
 		close_btn.text = GameState.t("Save & Close", "保存并关闭")
 	var restart_btn := match_over_panel.get_node_or_null("VBox/RestartBtn") as Button

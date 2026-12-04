@@ -185,24 +185,24 @@ mesh = SubResource("CylinderMesh_paddle")
 surface_material_override/0 = SubResource("Mat_p2_paddle")
 
 [node name="Scoreboard3D" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.98, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.38, -1.2)
 
 [node name="ScoreLabel3D" type="Label3D" parent="Scoreboard3D"]
 billboard = 1
 text = "00  :  00"
 font = ExtResource("7_cfont")
 font_size = 110
-pixel_size = 0.0055
+pixel_size = 0.0044
 outline_size = 10
 modulate = Color(0.25, 0.9, 1, 1)
 
 [node name="RallyLabel3D" type="Label3D" parent="Scoreboard3D"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.26, 0)
 billboard = 1
-text = "YOU vs AI | 连击 0"
+text = "玩家 vs AI | 连击 0"
 font = ExtResource("7_cfont")
 font_size = 52
-pixel_size = 0.005
+pixel_size = 0.0042
 modulate = Color(0.85, 0.9, 0.98, 0.95)
 
 [node name="HUD" type="CanvasLayer" parent="."]
