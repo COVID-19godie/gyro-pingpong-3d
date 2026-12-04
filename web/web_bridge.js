@@ -375,8 +375,10 @@
           const r = await DeviceOrientationEvent.requestPermission();
           if (r !== "granted") {
             statusEl.style.color = "#fbbf24";
-            statusEl.textContent = "未授予陀螺仪权限，已切换为触屏滑动控拍。";
-            setTimeout(closeWatchPairOverlay, 1100);
+            statusEl.textContent = (window.self !== window.top)
+              ? "外层框架拦截了陀螺仪，请点下方「在新窗口打开」或改用触屏控拍。"
+              : "未授予陀螺仪权限，已切换为触屏滑动控拍。";
+            if (window.self === window.top) setTimeout(closeWatchPairOverlay, 1100);
             return;
           }
         }
@@ -389,17 +391,31 @@
         setTimeout(closeWatchPairOverlay, 600);
       } catch (e) {
         statusEl.style.color = "#fbbf24";
-        statusEl.textContent = "当前环境不支持陀螺仪，已启用触屏控拍。";
-        setTimeout(closeWatchPairOverlay, 1000);
+        statusEl.textContent = (window.self !== window.top)
+          ? "外层框架拦截了陀螺仪，请点下方「在新窗口打开」或改用触屏控拍。"
+          : "当前环境不支持陀螺仪，已启用触屏控拍。";
+        if (window.self === window.top) setTimeout(closeWatchPairOverlay, 1000);
       }
     };
+
+    let popoutBtn = null;
+    if (window.self !== window.top) {
+      popoutBtn = document.createElement("button");
+      popoutBtn.textContent = "在新窗口打开（解锁陀螺仪）";
+      popoutBtn.style.cssText = "width:100%;padding:12px;border:none;border-radius:12px;background:#10b981;color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px;";
+      popoutBtn.onclick = () => {
+        const w = window.open(window.location.href, "_blank", "noopener");
+        if (!w) window.top.location.href = window.location.href;
+      };
+    }
 
     const closeBtn = document.createElement("button");
     closeBtn.textContent = "改用触屏滑动控拍";
     closeBtn.style.cssText = "width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:transparent;color:#94a3b8;font-size:13px;cursor:pointer;";
     closeBtn.onclick = closeWatchPairOverlay;
 
-    card.append(title, desc, statusEl, startBtn, closeBtn);
+    if (popoutBtn) card.append(title, desc, statusEl, popoutBtn, startBtn, closeBtn);
+    else card.append(title, desc, statusEl, startBtn, closeBtn);
     overlayEl.appendChild(card);
     document.body.appendChild(overlayEl);
   }
